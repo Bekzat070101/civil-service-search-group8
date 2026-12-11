@@ -1,0 +1,69 @@
+name: zhixiang
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: ops/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${APP_PORT:-8000}:8000"
+    environment:
+      GROUP8_DB_HOST: mysql
+      GROUP8_DB_USER: zhixiang
+      GROUP8_DB_PASSWORD: "${MYSQL_APP_PASSWORD:?set MYSQL_APP_PASSWORD}"
+      GROUP8_QDRANT_URL: http://qdrant:6333
+      GROUP8_OLLAMA_URL: http://ollama:11434
+      GROUP8_POLICY_MODEL: "${GROUP8_POLICY_MODEL:-qwen3:4b}"
+      GROUP8_COOKIE_SECURE: "${GROUP8_COOKIE_SECURE:-0}"
+    volumes:
+      - sources:/app/data
+    depends_on:
+      mysql:
+        condition: service_healthy
+      qdrant:
+        condition: service_started
+      ollama:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health/live', timeout=3).close()"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  mysql:
+    image: mysql:8.0.46
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD}"
+      MYSQL_DATABASE: 公务员报考_第8组_开发
+      MYSQL_USER: zhixiang
+      MYSQL_PASSWORD: "${MYSQL_APP_PASSWORD:?set MYSQL_APP_PASSWORD}"
+    volumes:
+      - mysql:/var/lib/mysql
+      - ../database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ../database/auth.sql:/docker-entrypoint-initdb.d/02-auth.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql --protocol=TCP -h 127.0.0.1 -u zhixiang --database=\"$$MYSQL_DATABASE\" -e 'SELECT 1 FROM 登录账号 LIMIT 1'"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+
+  qdrant:
+    image: qdrant/qdrant:v1.20.3
+    restart: unless-stopped
+    environment:
+      QDRANT__TELEMETRY_DISABLED: "true"
+    volumes:
+      - vectors:/qdrant/storage
+
+  ollama:
+    image: "${OLLAMA_IMAGE:-ollama/ollama:0.40.16}"
+    restart: unless-stopped
+    volumes:
+      - models:/root/.ollama
+
+volumes:
+  mysql:
+  sources:
+  vectors:
+  models:

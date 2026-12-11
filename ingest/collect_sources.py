@@ -69,6 +69,9 @@ def archive(root, body, url, final_url, filename, kind):
     }
 
 
+NO_ATTACHMENTS = "未找到可直接下载的附件链接"
+
+
 def collect(url, root, suffixes=ATTACHMENT_SUFFIXES):
     records = []
     failures = []
@@ -78,6 +81,7 @@ def collect(url, root, suffixes=ATTACHMENT_SUFFIXES):
         failures.append({"url": url, "error": str(error)})
     else:
         records.append(archive(root, body, url, final_url, "announcement.html", "announcement"))
+    if records and suffixes:
         links = AttachmentLinks(final_url, suffixes)
         encoding = headers.get_content_charset() or "utf-8"
         try:
@@ -86,7 +90,7 @@ def collect(url, root, suffixes=ATTACHMENT_SUFFIXES):
             html = body.decode("utf-8", errors="replace")
         links.feed(html)
         if not links.links:
-            failures.append({"url": url, "error": "未找到可直接下载的附件链接"})
+            failures.append({"url": url, "error": NO_ATTACHMENTS})
         for attachment_url, filename in links.links.items():
             try:
                 data, final_attachment_url, attachment_headers = fetch(attachment_url)
@@ -109,12 +113,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("url", help="官方公告 URL")
     parser.add_argument("--output", type=Path, default=Path("data/raw"))
-    parser.add_argument("--suffix", action="append", choices=sorted(ATTACHMENT_SUFFIXES),
-                        help="只采集指定附件格式，可重复使用")
+    scope = parser.add_mutually_exclusive_group()
+    scope.add_argument("--suffix", action="append", choices=sorted(ATTACHMENT_SUFFIXES),
+                       help="只采集指定附件格式，可重复使用")
+    scope.add_argument("--announcement-only", action="store_true", help="只归档公告页面")
     args = parser.parse_args()
     if urlsplit(args.url).scheme not in {"https", "http"}:
         parser.error("公告 URL 必须为 HTTP 或 HTTPS")
-    manifest, result = collect(args.url, args.output, args.suffix or ATTACHMENT_SUFFIXES)
+    suffixes = () if args.announcement_only else args.suffix or ATTACHMENT_SUFFIXES
+    manifest, result = collect(args.url, args.output, suffixes)
     print(f"已归档 {len(result['files'])} 项，失败 {len(result['failures'])} 项。清单 {manifest}")
     return bool(result["failures"])
 

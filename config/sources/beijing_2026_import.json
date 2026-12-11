@@ -1,0 +1,36 @@
+{
+  "adapter": "beijing",
+  "position_fields": { "category": "职位类别", "rank": "职位层级" },
+  "project": {
+    "name": "北京市各级机关2026年度考试录用公务员",
+    "label": "2026 京考",
+    "year": 2026,
+    "exam_type": "京考",
+    "organizer_region": "北京市",
+    "organizer_name": "北京市公务员局",
+    "announcement_url": "https://www.beijing.gov.cn/gongkai/rsxx/gwyzk/202511/t20251110_4267508.html",
+    "signup_start": "2025-11-17 09:00:00",
+    "signup_end": "2025-11-21 18:00:00"
+  },
+  "publisher": {
+    "code": null,
+    "name": "北京市公务员局",
+    "region": "北京市",
+    "announcement_url": "https://www.beijing.gov.cn/gongkai/rsxx/gwyzk/202511/t20251110_4267508.html",
+    "announcement_title": "北京市各级机关2026年度考试录用公务员公告"
+  },
+  "supporting_documents": [
+    {
+      "url": "https://www.beijing.gov.cn/gongkai/rsxx/gwyzk/202511/P020251110416491925679.pdf",
+      "title": "北京市各级机关2026年度考试录用公务员报考指南",
+      "type": "报考指南",
+      "sha256": "c5c72a572d66936e5386745ee9ff50e2a58ffb28e7ac9c09d50fdac162328ab7"
+    },
+    {
+      "url": "https://www.beijing.gov.cn/gongkai/rsxx/gwyzk/202511/P020251110416492086501.pdf",
+      "title": "北京市各级机关2026年度考试录用公务员公共科目笔试考试大纲",
+      "type": "公共科目笔试考试大纲",
+      "sha256": "8ba34e52064f886cca457c8c4e05e1a32f49dd969dbd89ea9c35a6e320a01af7"
+    }
+  ]
+}

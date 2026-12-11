@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}职向 · 公文检索{% endblock %}
+{% block scripts %}<script src="/static/documents.js" defer></script>{% endblock %}
+{% block content %}
+  <main class="wrap documents">
+    <div class="heading"><div><h1>公文检索</h1><p>按招录项目查找公告、报考指南和考试大纲。</p></div></div>
+    <nav class="document-views" aria-label="公文功能">
+      <a href="/documents"{% if not policy_view %} aria-current="page"{% endif %}>公文检索</a>
+      <a href="/documents?view=answer"{% if policy_view %} aria-current="page"{% endif %}>政策问答</a>
+    </nav>
+    <form id="document-form" data-view="{{ 'answer' if policy_view else 'search' }}">
+      <div class="filter-fields document-fields">
+        <label>招录项目 <select name="project" required>
+          {% for entry in projects %}
+          <option value="{{ entry.project }}">{{ entry.project }}</option>
+          {% endfor %}
+        </select></label>
+        <label>{{ '政策问题' if policy_view else '查询内容' }} <input name="q" type="search" placeholder="{{ '例如 京考哪天结束报名？' if policy_view else '例如 报名时间、留学回国人员' }}" minlength="2" maxlength="200" required></label>
+        {% if not policy_view %}
+        <label>检索方式 <select name="mode">
+          <option value="hybrid" selected>混合检索</option>
+          <option value="keyword">关键词检索</option>
+          <option value="semantic">语义检索</option>
+        </select></label>
+        {% endif %}
+      </div>
+      <div class="filter-footer"><button class="primary" type="submit">{{ '查找政策依据' if policy_view else '检索公文' }}</button></div>
+    </form>
+    <p class="toolbar" id="document-status" aria-live="polite"></p>
+    <section id="document-results" aria-label="{{ '政策依据' if policy_view else '公文检索结果' }}"></section>
+  </main>
+{% endblock %}

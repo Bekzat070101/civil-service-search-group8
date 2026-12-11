@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}职向{% endblock %}</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/shell.js" defer></script>
+  {% block scripts %}{% endblock %}
+</head>
+<body>
+  <header>
+    <div class="wrap bar">
+      <a class="brand" href="/" aria-label="职向首页"><i></i>职向</a>
+      <nav class="main-nav" aria-label="主导航">
+        <a id="all" href="/"{% if active == "positions" %} aria-current="page"{% endif %}>职位检索</a>
+        <a href="/documents"{% if active == "documents" %} aria-current="page"{% endif %}>公文检索</a>
+        <a id="saved" href="/?view=saved"{% if active == "saved" %} aria-current="page"{% endif %}>我的收藏 <span id="count">0</span></a>
+        <a href="/profile"{% if active == "profile" %} aria-current="page"{% endif %}>我的资料</a>
+      </nav>
+      <details class="official" id="announcements">
+        <summary>招录公告</summary>
+        <div class="announcement-menu">
+          <ul>
+            {% for entry in projects %}
+            <li><a href="{{ entry.url }}" target="_blank" rel="noopener">{{ entry.project }}公告 ↗</a></li>
+            {% endfor %}
+          </ul>
+        </div>
+      </details>
+    </div>
+  </header>
+  {% block content %}{% endblock %}
+</body>
+</html>

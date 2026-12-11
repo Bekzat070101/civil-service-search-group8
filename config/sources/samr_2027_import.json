@@ -1,0 +1,22 @@
+{
+  "adapter": "samr_xlsx",
+  "position_fields": { "category": "职位属性" },
+  "project": {
+    "name": "中央机关及其直属机构2027年度考试录用公务员",
+    "label": "2027 国考",
+    "year": 2027,
+    "exam_type": "国考",
+    "organizer_region": "北京市",
+    "organizer_name": "国家公务员局",
+    "announcement_url": "https://www.yuli.gov.cn/xjylx/c110970/202610/7134145f81fd4f98b6de2380cdbeadc0.shtml",
+    "signup_start": "2026-10-15 08:00:00",
+    "signup_end": "2026-10-24 18:00:00"
+  },
+  "publisher": {
+    "code": "131000",
+    "name": "国家市场监督管理总局",
+    "region": "北京市",
+    "announcement_url": "https://www.samr.gov.cn/zw/zfxxgk/fdzdgknr/rss/art/2026/art_69d27e41d39b4186bb2b10a7dbef2a0a.html",
+    "announcement_title": "国家市场监督管理总局公务员录用职位公告"
+  }
+}

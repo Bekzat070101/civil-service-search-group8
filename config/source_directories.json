@@ -1,0 +1,8 @@
+[
+  {
+    "name": "首都之窗公务员招考",
+    "url": "https://www.beijing.gov.cn/gongkai/rsxx/gwyzk/",
+    "include": "考试录用公务员|补充录用公务员|面向社会招录人民警察",
+    "exclude": "公示|面试|调剂|分数线|资格复审"
+  }
+]

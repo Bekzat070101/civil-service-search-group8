@@ -1,0 +1,14 @@
+USE `公务员报考_第8组_开发`;
+
+CREATE TABLE IF NOT EXISTS `登录账号` (
+    `账号` VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
+    `密码散列` VARBINARY(64) NOT NULL
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS `登录会话` (
+    `令牌散列` BINARY(32) PRIMARY KEY,
+    `账号` VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `到期时间` DATETIME NOT NULL,
+    FOREIGN KEY (`账号`) REFERENCES `登录账号` (`账号`) ON DELETE CASCADE,
+    INDEX (`到期时间`)
+) ENGINE=InnoDB;

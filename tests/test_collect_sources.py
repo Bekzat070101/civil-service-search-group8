@@ -4,7 +4,7 @@ import json
 from unittest.mock import MagicMock
 from urllib.error import HTTPError
 
-import collect_sources
+from ingest import collect_sources
 
 
 def test_archives_originals_once_and_records_failed_attachment(tmp_path, monkeypatch):
