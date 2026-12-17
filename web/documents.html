@@ -1,9 +1,9 @@
 {% extends "base.html" %}
-{% block title %}职向 · 公文检索{% endblock %}
+{% block title %}公考查 · 公文检索{% endblock %}
 {% block scripts %}<script src="/static/documents.js" defer></script>{% endblock %}
 {% block content %}
   <main class="wrap documents">
-    <div class="heading"><div><h1>公文检索</h1><p>按招录项目查找公告、报考指南和考试大纲。</p></div></div>
+    <div class="heading"><div><h1>{{ '政策问答' if policy_view else '公文检索' }}</h1><p>按招录项目查找公告、报考指南和考试大纲。</p></div></div>
     <nav class="document-views" aria-label="公文功能">
       <a href="/documents"{% if not policy_view %} aria-current="page"{% endif %}>公文检索</a>
       <a href="/documents?view=answer"{% if policy_view %} aria-current="page"{% endif %}>政策问答</a>

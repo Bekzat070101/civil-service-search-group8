@@ -79,3 +79,26 @@ def test_positions_api_parses_base_and_advanced_filters(monkeypatch):
     })
     assert response.status_code == 200
     assert client.get("/api/positions", params={"vacancies": 0}).status_code == 422
+
+
+def test_guest_state_and_favorite_requires_session():
+    visitor = TestClient(app)
+    assert visitor.get("/api/account/state").json() == {"account": None, "favorites": []}
+    body = {"key": ["项目", "地区", "机关", "001"], "saved": True}
+    assert visitor.put("/api/account/favorite", json=body).status_code == 401
+
+
+def test_registration_requires_valid_name_and_password():
+    visitor = TestClient(app)
+    for name, password in [("ab", "twelve-chars"), ("team-a", "short")]:
+        result = visitor.post("/api/account/register", json={"account": name, "password": password})
+        assert result.status_code == 422
+
+
+def test_reject_stale_favorite_after_account_switch(monkeypatch):
+    import backend.auth as auth
+
+    monkeypatch.setattr(auth, "account_for_session", lambda token: "second")
+    body = {"key": ["项目", "地区", "机关", "001"], "saved": False}
+    response = client.put("/api/account/favorite", json=body, headers={"X-Active-Account": "first"})
+    assert response.status_code == 401

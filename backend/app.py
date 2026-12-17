@@ -23,7 +23,7 @@ from retrieval.services import VectorUnavailable
 WEB = Path(__file__).resolve().parents[1] / "web"
 templates = Jinja2Templates(directory=WEB)
 
-app = FastAPI(title="职向 · 国考职位库")
+app = FastAPI(title="公考查 · 公务员职位库")
 app.mount("/static", StaticFiles(directory=WEB / "static"), name="static")
 app.include_router(profile_router)
 app.include_router(account_router)

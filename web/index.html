@@ -1,39 +1,29 @@
 {% extends "base.html" %}
-{% block title %}职向 · 国考职位库{% endblock %}
+{% block title %}公考查 · 公务员职位库{% endblock %}
 {% block scripts %}<script src="/static/app.js" defer></script>{% endblock %}
 {% block content %}
   <main class="wrap">
     <div class="heading">
-      <div><h1>公务员职位库</h1><p>国考与北京市考</p></div>
-      <span id="source"></span>
+      <div><h1>{{ "我的收藏" if active == "saved" else "公务员职位库" }}</h1><p id="subtitle">{{ "正在读取收藏…" if active == "saved" else "国考与北京市考" }}</p></div>
     </div>
-    <details class="job-intent" id="job-intent"{% if active == "saved" %} hidden{% endif %}>
-      <summary>一句话找岗</summary>
-      <form id="intent-form" class="filter-fields">
-        <label>职位需求 <input name="question" maxlength="200" minlength="2" required placeholder="如 2026 京考，北京，本科法学，想找财会职位"></label>
-        <button class="primary" type="submit">填入筛选条件</button>
-      </form>
-      <p id="intent-status" role="status"></p>
-    </details>
     <form id="filters" aria-label="职位条件核对">
-      <div class="filter-fields basic-fields">
-        <label class="keyword"><span>关键词</span><input type="search" name="keyword" maxlength="100" placeholder="职位、司局、职责或代码"></label>
+      <div class="search-line">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="m16 16 5 5"/></svg>
+        <input type="search" name="keyword" aria-label="关键词" maxlength="100" placeholder="搜索职位、招录机关或职位代码">
+        <button class="primary" type="submit">查找职位</button>
+      </div>
+      <div class="basic-fields">
         <label><span>项目</span><select name="project" aria-label="招录项目">
           <option value="">全部项目</option>
           {% for entry in projects %}
           <option value="{{ entry.project }}">{{ entry.label }}</option>
           {% endfor %}
         </select></label>
-        <label><span>工作地点</span><input name="location" aria-label="工作地点" maxlength="100" placeholder="不限地区"></label>
+        <label><span>地区</span><input name="location" aria-label="地区" maxlength="100" placeholder="不限"></label>
         <label><span>学历</span><select name="degree" aria-label="学历"><option value="">全部学历</option><option>专科</option><option>本科</option><option>硕士</option><option>博士</option></select></label>
         <label><span>专业</span><input name="major" aria-label="专业" maxlength="100" placeholder="名称或代码"></label>
-      </div>
-      <div class="filter-footer">
         <button id="filter-toggle" type="button" aria-expanded="false" aria-controls="extra-filters">更多条件<span id="extra-count" hidden></span></button>
-        <div class="filter-actions">
-          <button id="reset-filters" type="button">重置筛选</button>
-          <button class="primary" type="submit">查找职位</button>
-        </div>
+        <button id="reset-filters" type="button">重置筛选</button>
       </div>
       <div id="extra-filters" hidden>
         <div class="filter-fields advanced-fields">
@@ -49,13 +39,25 @@
         <p class="sub">选中某项时，仅显示原表明确支持该项筛选的职位。应届身份等要求请核对详情。</p>
       </div>
     </form>
+    <details class="job-intent" id="job-intent"{% if active == "saved" %} hidden{% endif %}>
+      <summary>一句话找岗</summary>
+      <form id="intent-form" class="filter-fields">
+        <label>职位需求 <input name="question" maxlength="200" minlength="2" required placeholder="如 2026 京考，北京，本科法学，想找财会职位"></label>
+        <button class="primary" type="submit">填入筛选条件</button>
+      </form>
+      <p id="intent-status" role="status"></p>
+    </details>
     <div class="toolbar">
-      <h2 id="summary" aria-live="polite">正在读取职位…</h2>
+      <h2>招录职位 <span id="summary" aria-live="polite">正在读取职位…</span></h2>
+      <span id="source"></span>
     </div>
     <div id="empty" hidden><h2></h2><p></p><button class="primary"></button></div>
     <div class="workspace">
       <section id="list" aria-label="职位列表"></section>
-      <article id="detail" hidden aria-label="职位详情" tabindex="-1"></article>
+      <dialog id="drawer" aria-label="职位详情">
+        <article id="detail"></article>
+        <div id="detail-status" role="status"></div>
+      </dialog>
     </div>
     <div id="toast" role="status"></div>
   </main>

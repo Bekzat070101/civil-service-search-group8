@@ -1,16 +1,16 @@
 const $ = selector => document.querySelector(selector);
-const small = matchMedia('(max-width: 760px)');
+const drawer = $('#drawer');
 let favorites = new Set();
-try {
-  favorites = readFavorites();
-} catch {
-  $('#toast').textContent = '当前浏览器无法读取收藏';
+let owner;
+let favoritesError;
+const guestCaption = '访客收藏仅保存在当前浏览器';
+function savedCaption() {
+  return favoritesError || (owner ? '当前账号 · ' + owner : guestCaption);
 }
 let savedOnly = new URLSearchParams(location.search).get('view') === 'saved';
 let jobs = [];
-let selected = '';
 let activeRequest;
-let previousScroll = 0;
+let trigger;
 let toastTimer;
 let hasFilters = false;
 let visibleLimit = 40;
@@ -24,8 +24,10 @@ function element(tag, content, className) {
 
 function notify(message) {
   clearTimeout(toastTimer);
-  $('#toast').textContent = message;
-  toastTimer = setTimeout(() => { $('#toast').textContent = ''; }, 2200);
+  const status = drawer.open ? $('#detail-status') : $('#toast');
+  $('#toast').textContent = '';
+  status.textContent = message;
+  toastTimer = setTimeout(() => { status.textContent = ''; }, 2200);
 }
 
 function jobId(job) {
@@ -41,12 +43,17 @@ function metadata(job) {
 }
 
 function showList() {
-  if (document.body.classList.contains('reading')) {
-    document.body.classList.remove('reading');
-    window.scrollTo(0, previousScroll);
-    $('#list [aria-current=true]')?.focus({preventScroll: true});
-  }
+  if (drawer.open) drawer.close();
 }
+
+drawer.addEventListener('close', () => {
+  $('#detail-status').textContent = '';
+  if (trigger?.isConnected) trigger.focus({preventScroll: true});
+  else $('#filters input').focus({preventScroll: true});
+});
+drawer.addEventListener('click', event => {
+  if (event.target === drawer) showList();
+});
 
 function section(title) {
   const block = element('section');
@@ -87,7 +94,7 @@ function groupBlock(group, multiple) {
   return block;
 }
 
-function detail(job) {
+function detail(job, mark) {
   const panel = $('#detail');
   panel.hidden = false;
   const back = element('button', '← 返回职位列表', 'back');
@@ -95,24 +102,16 @@ function detail(job) {
   const heading = element('div', null, 'row');
   const description = element('div');
   description.append(element('div', [job.agency, job.department].filter(Boolean).join(' · '), 'topline'), element('h2', job.title));
-  const saved = favorites.has(jobId(job));
-  const save = element('button', saved ? '★ 已收藏' : '☆ 收藏', 'save');
-  save.setAttribute('aria-pressed', saved);
-  save.onclick = () => {
-    const next = new Set(favorites);
-    if (saved) next.delete(jobId(job));
-    else next.add(jobId(job));
-    try {
-      localStorage.setItem(favoritesStorageKey, JSON.stringify([...next]));
-    } catch {
-      notify('当前浏览器无法保存收藏');
-      return;
-    }
-    favorites = next;
-    notify(saved ? '已取消收藏' : '已收藏到当前浏览器');
-    if (savedOnly && saved) showList();
-    render(true);
-    if (!savedOnly) $('.save')?.focus({preventScroll: true});
+  const save = element('button', '', 'save');
+  function updateSave() {
+    const saved = favorites.has(jobId(job));
+    save.textContent = saved ? '★ 已收藏' : '☆ 收藏';
+    save.setAttribute('aria-pressed', saved);
+  }
+  updateSave();
+  save.onclick = async () => {
+    await mark.onclick();
+    updateSave();
   };
   heading.append(description, save);
   const duties = section('职位职责');
@@ -144,14 +143,12 @@ function detail(job) {
     item.append(link);
     evidence.append(item);
   }
-  const scroll = panel.scrollTop;
   panel.replaceChildren(back, heading, metadata(job), element('p', job.project, 'sub'),
     element('p', '职位代码  ' + job.code, 'sub'));
   if (job.category || job.rank) {
     panel.append(element('p', [job.category, job.rank].filter(Boolean).join(' · '), 'sub'));
   }
   panel.append(duties, requirements, evidence);
-  panel.scrollTop = scroll;
 }
 
 function empty(title, description, action, handler) {
@@ -168,11 +165,16 @@ function empty(title, description, action, handler) {
 }
 
 function render(preserveScroll = false) {
+  if (savedOnly && favoritesError) {
+    $('#summary').textContent = '读取失败';
+    empty('无法读取收藏', favoritesError, '刷新', () => location.reload());
+    return;
+  }
   const visible = jobs.filter(job => !savedOnly || favorites.has(jobId(job)));
   $('#count').textContent = favorites.size;
   $('#all').setAttribute('aria-current', savedOnly ? 'false' : 'page');
   $('#saved').setAttribute('aria-current', savedOnly ? 'page' : 'false');
-  $('#summary').textContent = (savedOnly ? '已收藏' : '共找到') + ' ' + visible.length + ' 个职位';
+  $('#summary').textContent = (savedOnly ? '已收藏' : '共找到') + ' ' + visible.length.toLocaleString('zh-CN') + ' 个职位';
   if (!visible.length) {
     showList();
     if (savedOnly && (!favorites.size || !hasFilters)) {
@@ -183,30 +185,65 @@ function render(preserveScroll = false) {
     return;
   }
   $('#empty').hidden = true;
-  const current = visible.find(job => jobId(job) === selected) || visible[0];
-  selected = jobId(current);
   const list = $('#list');
-  const scroll = list.scrollTop;
-  const buttons = visible.slice(0, visibleLimit).map(job => {
+  const buttons = visible.slice(0, visibleLimit).map((job, index) => {
     const button = element('button', null, 'job');
-    button.setAttribute('aria-current', job === current);
+
     const top = element('div', [job.agency, job.department].filter(Boolean).join(' · '), 'topline');
-    if (favorites.has(jobId(job))) top.append(element('span', '★'));
-    button.append(top, element('strong', job.title), metadata(job));
-    button.onclick = () => {
-      selected = jobId(job);
-      list.querySelector('[aria-current=true]')?.setAttribute('aria-current', false);
-      button.setAttribute('aria-current', true);
-      detail(job);
-      $('#detail').scrollTop = 0;
-      if (small.matches) {
-        previousScroll = window.scrollY;
-        document.body.classList.add('reading');
-        window.scrollTo(0, 0);
-        $('#detail').focus({preventScroll: true});
+    top.append(element('span', job.code, 'code'));
+    const label = element('div');
+    label.append(element('strong', job.title), top);
+    const wrapper = element('div', null, 'job-row');
+    if (preserveScroll || index >= 8) wrapper.style.animation = 'none';
+    else wrapper.style.setProperty('--delay', index * 45 + 'ms');
+    const mark = element('button', null, 'bookmark');
+    const key = jobId(job);
+    mark.setAttribute('aria-pressed', favorites.has(key));
+    mark.setAttribute('aria-label', '收藏 ' + job.title);
+    mark.onclick = async () => {
+      if (mark.disabled) return;
+      if (favoritesError) return notify(favoritesError);
+      mark.disabled = true;
+      const removing = favorites.has(key);
+      try {
+        if (owner) {
+          const response = await fetch('/api/account/favorite', {
+            method: 'PUT', headers: {'Content-Type':'application/json', 'X-Active-Account':owner},
+            body: JSON.stringify({key:job.key, saved:!removing}),
+          });
+          if (!response.ok) throw new Error((await response.json()).detail);
+        } else {
+          const next = new Set(favorites);
+          if (removing) next.delete(key);
+          else next.add(key);
+          localStorage.setItem(favoritesStorageKey, JSON.stringify([...next]));
+        }
+        if (removing) favorites.delete(key);
+        else favorites.add(key);
+      } catch (error) {
+        notify(error.message || '收藏更新失败');
+        return;
+      } finally {
+        mark.disabled = false;
       }
+      mark.setAttribute('aria-pressed', !removing);
+      $('#count').textContent = favorites.size;
+      if (savedOnly && removing) {
+        showList();
+        render(true);
+      }
+      notify(removing ? '已取消收藏' : owner ? '已保存到我的收藏' : '已收藏到当前浏览器');
     };
-    return button;
+    button.setAttribute('aria-haspopup', 'dialog');
+    button.append(label, metadata(job), element('span', '详情', 'open-label'));
+    button.onclick = () => {
+      detail(job, mark);
+      trigger = button;
+      drawer.showModal();
+      drawer.scrollTop = 0;
+    };
+    wrapper.append(button, mark);
+    return wrapper;
   });
   if (visible.length > visibleLimit) {
     const more = element('button', '显示更多职位', 'more');
@@ -219,18 +256,18 @@ function render(preserveScroll = false) {
     buttons.push(more);
   }
   list.replaceChildren(...buttons);
-  list.scrollTop = preserveScroll ? scroll : 0;
-  detail(current);
-  if (!preserveScroll) $('#detail').scrollTop = 0;
+
 }
 
 async function search() {
+  await sessionReady;
   activeRequest?.abort();
   const request = new AbortController();
   activeRequest = request;
   showList();
   const params = new URLSearchParams([...new FormData($('#filters'))].filter(([, value]) => value.trim() !== ''));
   $('#summary').textContent = '正在读取职位…';
+  $('#source').textContent = '';
   $('#empty').hidden = true;
   $('#list').replaceChildren();
   $('#detail').hidden = true;
@@ -242,8 +279,8 @@ async function search() {
     jobs = data.jobs;
     visibleLimit = 40;
     hasFilters = [...params.values()].some(value => value.trim());
-    selected = '';
-    $('#source').textContent = data.source;
+    $('#source').textContent = '来源 · ' + data.source;
+    if (!hasFilters && !savedOnly) $('#subtitle').textContent = '国考与北京市考 · 共收录 ' + jobs.length.toLocaleString('zh-CN') + ' 个职位';
     render();
   } catch (error) {
     if (request.signal.aborted) return;
@@ -272,6 +309,8 @@ function updateExtraCount() {
 
 function switchView(saved) {
   savedOnly = saved;
+  $('h1').textContent = saved ? '我的收藏' : '公务员职位库';
+  $('#subtitle').textContent = saved ? savedCaption() : '国考与北京市考';
   $('#job-intent').hidden = saved;
   const url = new URL(location.href);
   if (saved) url.searchParams.set('view', 'saved');
@@ -322,7 +361,7 @@ $('#filter-toggle').onclick = () => showExtraFilters($('#extra-filters').hidden)
 $('#extra-filters').addEventListener('input', updateExtraCount);
 $('#extra-filters').addEventListener('invalid', () => showExtraFilters(true), true);
 updateExtraCount();
-small.addEventListener('change', showList);
+
 document.addEventListener('keydown', event => {
   if (event.key === 'Escape' && !event.defaultPrevented) showList();
 });
@@ -333,4 +372,11 @@ if (!savedOnly) {
     if (params.has(name)) $('#filters').elements.namedItem(name).value = params.get(name).slice(0, 100);
   }
 }
-search();
+sessionReady.then(state => {
+  owner = state.account;
+  favoritesError = state.error?.message;
+  favorites = state.keys || new Set();
+  if (savedOnly) $('#subtitle').textContent = savedCaption();
+  if (favoritesError) notify(favoritesError);
+  search();
+});

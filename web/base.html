@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}职向{% endblock %}</title>
+  <title>{% block title %}公考查{% endblock %}</title>
   <link rel="stylesheet" href="/static/style.css">
   <script src="/static/shell.js" defer></script>
   {% block scripts %}{% endblock %}
@@ -11,7 +11,7 @@
 <body>
   <header>
     <div class="wrap bar">
-      <a class="brand" href="/" aria-label="职向首页"><i></i>职向</a>
+      <a class="brand" href="/" aria-label="公考查首页"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="13" cy="13" r="10"/><path d="M20 20L29 29M8 11h10M8 15h6"/></svg>公考查</a>
       <nav class="main-nav" aria-label="主导航">
         <a id="all" href="/"{% if active == "positions" %} aria-current="page"{% endif %}>职位检索</a>
         <a href="/documents"{% if active == "documents" %} aria-current="page"{% endif %}>公文检索</a>

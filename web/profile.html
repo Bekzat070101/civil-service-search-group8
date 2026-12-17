@@ -1,23 +1,32 @@
 {% extends "base.html" %}
-{% block title %}职向 · 我的资料{% endblock %}
+{% block title %}公考查 · 我的资料{% endblock %}
 {% block scripts %}<script src="/static/profile.js" defer></script>{% endblock %}
 {% block content %}
   <main class="wrap documents">
     <div class="heading"><div><h1>我的资料</h1><p>保存查岗常用条件，使用前可在职位页核对。</p></div></div>
-    <form id="profile-access" class="filter-fields profile-fields">
-      <label>账号 <input name="account" required maxlength="64" autocomplete="username"></label>
-      <label>密码 <input name="password" type="password" required maxlength="256" autocomplete="current-password"></label>
-      <div class="filter-actions"><button class="primary" type="submit">登录</button></div>
-    </form>
-    <p class="toolbar" id="profile-status" role="status"></p>
+    <div class="access-card">
+      <form id="profile-access">
+        <h2 id="access-title">登录公考查</h2>
+        <p class="sub" id="access-note">登录后可同步收藏和查岗偏好</p>
+        <div class="filter-fields">
+          <label>账号<input name="account" required minlength="3" maxlength="64" autocomplete="username" autocapitalize="none" placeholder="请输入账号"></label>
+          <label>密码<input name="password" type="password" required maxlength="256" autocomplete="current-password" placeholder="请输入密码"></label>
+          <label id="confirm-label" hidden>确认密码<input name="confirm" type="password" maxlength="256" autocomplete="new-password" disabled placeholder="请再次输入密码"></label>
+        </div>
+        <button class="primary" type="submit" id="auth-submit">登录</button>
+        <button type="button" id="toggle-auth">还没有账号？注册账号</button>
+      </form>
+      <p id="profile-status" role="status"></p>
+    </div>
     <form id="profile-form" hidden>
+      <div class="account-line"><h2 id="account-name"></h2><button type="button" id="profile-logout">退出登录</button></div>
       <div class="filter-fields profile-fields">
         <label>称呼 <input name="display_name" maxlength="128"></label>
         <label>最高学历 <select name="degree"><option value="">请选择</option><option>专科</option><option>本科</option><option>硕士</option><option>博士</option></select></label>
         <label>意向地区 <input name="preferred_region" maxlength="100"></label>
         <label>岗位兴趣 <input name="interests" maxlength="1000"></label>
         <label class="profile-majors">专业代码（每行填学历层次和代码）
-          <textarea name="majors" rows="3" maxlength="1200"></textarea>
+          <textarea name="majors" placeholder="例如：研究生 0351" rows="3" maxlength="1200"></textarea>
         </label>
         <details class="profile-majors">
           <summary>查看已登记的专业</summary>
@@ -26,7 +35,6 @@
       </div>
       <div class="filter-footer">
         <div class="filter-actions">
-          <button type="button" id="profile-logout">退出登录</button>
           <button type="button" id="profile-apply">用于本次查岗</button>
         </div>
         <button type="submit" class="primary">保存资料</button>

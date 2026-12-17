@@ -80,6 +80,14 @@ def database():
             print("导入", script.name)
             sp.run(["mysql", *MYSQL, "--default-character-set=utf8mb4"], input=content, check=True)
     with connect() as db, db.cursor() as cursor:
+        cursor.execute("SHOW TABLES LIKE '职位收藏'")
+        if not cursor.fetchall():
+            cursor.execute("SELECT @@datadir")
+            if not DB.samefile(cursor.fetchone()[0]):
+                raise RuntimeError("请先在外部数据库执行 database/auth.sql 添加收藏表")
+            sp.run(["mysql", *MYSQL, "--default-character-set=utf8mb4"],
+                   input=(ROOT / "database/auth.sql").read_bytes(), check=True)
+            db.commit()
         cursor.execute("SELECT COUNT(*) FROM 职位")
         print("MySQL 职位数", cursor.fetchone()[0])
         cursor.execute("SHOW TABLES")
@@ -147,6 +155,8 @@ def main():
             except Exception as exc:
                 print(f"警告：{name}未就绪，仍可查岗。{exc}")
         start(8058, [sys.executable, "-B", "-m", "uvicorn", "backend.app:app", "--host", HOST, "--port", "8058"])
+        if client.get(WEB + "/api/account/state").status_code == 404:
+            raise RuntimeError("8058 正在运行旧版本，请先回到旧启动窗口按回车退出，再重新启动。")
         print("健康检查", client.get(WEB + "/health/ready").json())
         for page in ("/", "/documents", "/profile"):
             client.get(WEB + page).raise_for_status()

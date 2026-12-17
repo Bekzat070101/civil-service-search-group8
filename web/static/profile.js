@@ -2,6 +2,28 @@ const access = document.querySelector('#profile-access');
 const form = document.querySelector('#profile-form');
 const statusLine = document.querySelector('#profile-status');
 let pending = false;
+let registering = false;
+let activeAccount = null;
+const toggle = document.querySelector('#toggle-auth');
+const submit = document.querySelector('#auth-submit');
+const confirmInput = access.elements.namedItem('confirm');
+
+function setMode(create) {
+  registering = create;
+  access.reset();
+  statusLine.textContent = '';
+  document.querySelector('#access-title').textContent = create ? '注册公考查' : '登录公考查';
+  document.querySelector('#access-note').textContent = create
+    ? '账号用小写字母或数字开头，可含 . _ -，共 3–64 位' : '登录后可同步收藏和查岗偏好';
+  document.querySelector('#confirm-label').hidden = !create;
+  confirmInput.disabled = !create;
+  confirmInput.required = create;
+  access.elements.password.autocomplete = create ? 'new-password' : 'current-password';
+  access.elements.password.placeholder = create ? '至少 12 个字符' : '请输入密码';
+  submit.textContent = create ? '注册并登录' : '登录';
+  toggle.textContent = create ? '已有账号？去登录' : '还没有账号？注册账号';
+}
+toggle.onclick = () => { if (!pending) setMode(!registering); };
 
 function showProfile(profile) {
   form.reset();
@@ -9,6 +31,7 @@ function showProfile(profile) {
     form.elements.namedItem(name).value = profile[name] ?? '';
   }
   form.elements.majors.value = profile.majors.map(major => major.level + ' ' + major.code).join('\n');
+  document.querySelector('#account-name').textContent = '当前账号 · ' + activeAccount;
   access.hidden = true;
   form.hidden = false;
 }
@@ -16,7 +39,7 @@ function showProfile(profile) {
 async function requestJson(path, method, body, allowMissing = false) {
   const response = await fetch(path, {
     method, cache: 'no-store',
-    headers: {'Content-Type': 'application/json'},
+    headers: {'Content-Type': 'application/json', ...(activeAccount ? {'X-Active-Account': activeAccount} : {})},
     body: body ? JSON.stringify(body) : undefined,
   });
   if (allowMissing && response.status === 404) return null;
@@ -62,17 +85,24 @@ access.addEventListener('submit', async event => {
   event.preventDefault();
   if (pending) return;
   pending = true;
-  const credentials = Object.fromEntries(new FormData(access));
-  credentials.account = credentials.account.trim();
-  access.reset();
-  statusLine.textContent = '正在登录…';
+  submit.disabled = toggle.disabled = true;
+  statusLine.dataset.error = 'false';
   try {
-    await requestJson('/api/account/login', 'POST', credentials);
-    await loadProfile();
+    const account = access.elements.account.value.trim();
+    const password = access.elements.password.value;
+    if (!/^[a-z0-9][a-z0-9._-]{2,63}$/.test(account)) throw new Error('账号须为 3–64 位，以小写字母或数字开头，可含 . _ -');
+    if (registering && password.length < 12) throw new Error('密码至少需要 12 个字符。');
+    if (registering && password !== confirmInput.value) throw new Error('两次输入的密码不一致。');
+    statusLine.textContent = registering ? '正在注册…' : '正在登录…';
+    await requestJson('/api/account/' + (registering ? 'register' : 'login'), 'POST', {account, password});
+    accountChanged();
+    location.replace('/profile');
   } catch (error) {
-    statusLine.textContent = error.message || '无法读取资料。';
+    statusLine.dataset.error = 'true';
+    statusLine.textContent = error.message || '账号服务暂不可用。';
   } finally {
     pending = false;
+    submit.disabled = toggle.disabled = false;
   }
 });
 
@@ -98,8 +128,8 @@ document.querySelector('#profile-logout').addEventListener('click', async () => 
   pending = true;
   try {
     await requestJson('/api/account/logout', 'POST', {});
-    signedOut();
-    statusLine.textContent = '已退出登录。';
+    accountChanged();
+    location.replace('/profile');
   } catch (error) {
     statusLine.textContent = error.message;
   } finally {
@@ -126,6 +156,15 @@ document.querySelector('#profile-apply').addEventListener('click', () => {
 });
 
 pending = true;
-loadProfile().catch(error => {
-  if (error.status !== 401) statusLine.textContent = error.message;
+sessionReady.then(async state => {
+  if (state.error) throw state.error;
+  activeAccount = state.account;
+  if (activeAccount) {
+    access.hidden = true;
+    await loadProfile();
+  }
+}).catch(error => {
+  signedOut();
+  statusLine.dataset.error = 'true';
+  statusLine.textContent = error.message;
 }).finally(() => { pending = false; });

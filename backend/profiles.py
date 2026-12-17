@@ -80,6 +80,8 @@ def get_profile(account: Annotated[str, Depends(current_account)]):
 @router.put("")
 def save_profile(profile: Profile, request: Request, account: Annotated[str, Depends(current_account)]):
     same_site(request)
+    if request.headers.get("x-active-account", account) != account:
+        raise HTTPException(401, "账号已切换，请刷新页面")
     try:
         with closing(connect()) as db, closing(db.cursor()) as cursor:
             try:

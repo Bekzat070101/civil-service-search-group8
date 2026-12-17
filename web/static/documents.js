@@ -42,7 +42,8 @@ form.addEventListener('submit', async event => {
   const request = new AbortController();
   activeRequest = request;
   results.replaceChildren();
-  statusLine.textContent = '正在检索公文…';
+  statusLine.textContent = form.dataset.view === 'answer' ? '正在检索并核对原文…' : '正在检索公文…';
+  results.setAttribute('aria-busy', 'true');
   try {
     const params = new URLSearchParams(new FormData(form));
     const asking = form.dataset.view === 'answer';
@@ -68,5 +69,10 @@ form.addEventListener('submit', async event => {
       : ' · 未找到相关片段');
   } catch (error) {
     if (!request.signal.aborted) statusLine.textContent = error.message || '公文检索暂时不可用，请稍后重试。';
+  } finally {
+    if (activeRequest === request) {
+      results.removeAttribute('aria-busy');
+      [...results.children].forEach((card, i) => card.style.setProperty('--delay', i * 55 + 'ms'));
+    }
   }
 });
