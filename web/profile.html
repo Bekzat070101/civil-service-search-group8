@@ -18,20 +18,22 @@
       </form>
       <p id="profile-status" role="status"></p>
     </div>
+    <div id="save-feedback" role="status" hidden></div>
     <form id="profile-form" hidden>
       <div class="account-line"><h2 id="account-name"></h2><button type="button" id="profile-logout">退出登录</button></div>
       <div class="filter-fields profile-fields">
         <label>称呼 <input name="display_name" maxlength="128"></label>
         <label>最高学历 <select name="degree"><option value="">请选择</option><option>专科</option><option>本科</option><option>硕士</option><option>博士</option></select></label>
         <label>意向地区 <input name="preferred_region" maxlength="100"></label>
-        <label>岗位兴趣 <input name="interests" maxlength="1000"></label>
-        <label class="profile-majors">专业代码（每行填学历层次和代码）
-          <textarea name="majors" placeholder="例如：研究生 0351" rows="3" maxlength="1200"></textarea>
+        <div class="major-picker">
+          <label for="major-search">所学专业</label>
+          <input id="major-search" type="search" autocomplete="off" placeholder="输入专业名称或代码" aria-controls="major-options">
+          <div id="major-options" hidden></div>
+          <div id="major-list" aria-live="polite"></div>
+        </div>
+        <label class="profile-majors">岗位兴趣
+          <textarea name="interests" maxlength="1000" rows="5" placeholder="例如，喜欢数据分析和政策研究，希望有机会参与实地调研。"></textarea>
         </label>
-        <details class="profile-majors">
-          <summary>查看已登记的专业</summary>
-          <ul id="profile-catalog"></ul>
-        </details>
       </div>
       <div class="filter-footer">
         <div class="filter-actions">

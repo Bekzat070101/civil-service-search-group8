@@ -3,7 +3,7 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
-from backend import app, policy
+from backend import policy_model, policy
 from domain.projects import PROJECT_ANNOUNCEMENTS
 
 
@@ -32,23 +32,20 @@ def test_policy_endpoint_checks_quote_and_project(monkeypatch, quote, number, ve
         excerpts = [{"quote": quote, "evidence": number}] if quote else []
         return json.dumps({"excerpts": excerpts})
 
-    monkeypatch.setattr(app, "select_excerpts", select)
-    monkeypatch.setattr(app, "verify_excerpts", lambda *args: verified)
-    response = TestClient(app.app).post("/api/policy/answer", json={"project": PROJECT, "question": "何时报名"})
-    assert response.status_code == 200
-    assert response.json()["status"] == status
-    assert response.json()["candidates"] == [own]
+    response = policy.answer_policy("何时报名", PROJECT, select, lambda *args: verified)
+    assert response["status"] == status
+    assert response["candidates"] == [own]
     expected = [{"quote": TEXT, "citation": own}] if status == "answered" else []
-    assert response.json()["excerpts"] == expected
+    assert response["excerpts"] == expected
 
 
 def test_missing_model_preserves_candidates(monkeypatch):
     row = {"project": PROJECT, "title": "公告", "section": "报名", "text": TEXT}
     monkeypatch.setattr(policy, "search", lambda *args: {"results": [row], "effective_mode": "keyword"})
     monkeypatch.delenv("GROUP8_POLICY_MODEL", raising=False)
-    response = TestClient(app.app).post("/api/policy/answer", json={"project": PROJECT, "question": "何时报名"})
-    assert response.json()["status"] == "generator_unavailable"
-    assert response.json()["candidates"] == [row]
+    response = policy.answer_policy("何时报名", PROJECT, policy_model.select_excerpts, policy_model.verify_excerpts)
+    assert response["status"] == "generator_unavailable"
+    assert response["candidates"] == [row]
 
 
 def test_invalid_generation_can_only_fall_back_to_verified_original_text(monkeypatch):

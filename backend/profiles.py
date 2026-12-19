@@ -33,6 +33,10 @@ class Profile(BaseModel):
     majors: list[Major] = Field(default_factory=list, max_length=30)
 
 
+class ProfileUpdate(Profile):
+    expected: Profile | None = None
+
+
 def current_account(credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
                     session: Annotated[str | None, Cookie(alias=COOKIE)] = None):
     if session:
@@ -50,6 +54,10 @@ def current_account(credentials: Annotated[HTTPAuthorizationCredentials | None, 
 
 @router.get("/catalog")
 def get_catalog(account: Annotated[str, Depends(current_account)]):
+    return major_catalog()
+
+
+def major_catalog():
     try:
         with closing(connect()) as db, closing(db.cursor(dictionary=True)) as cursor:
             cursor.execute("SELECT 学历层次 AS level, 专业代码 AS code, 专业名称 AS name FROM 专业 ORDER BY 1, 2")
@@ -78,13 +86,22 @@ def get_profile(account: Annotated[str, Depends(current_account)]):
 
 
 @router.put("")
-def save_profile(profile: Profile, request: Request, account: Annotated[str, Depends(current_account)]):
+def save_profile(profile: ProfileUpdate, request: Request, account: Annotated[str, Depends(current_account)]):
     same_site(request)
     if request.headers.get("x-active-account", account) != account:
         raise HTTPException(401, "账号已切换，请刷新页面")
     try:
         with closing(connect()) as db, closing(db.cursor()) as cursor:
             try:
+                expected = getattr(profile, "expected", None)
+                if expected is not None:
+                    cursor.execute("SELECT 称呼,最高学历,意向地区,岗位兴趣 FROM 用户 WHERE 账号=%s FOR UPDATE", (account,))
+                    current = cursor.fetchone() or (None, None, None, None)
+                    cursor.execute("SELECT 专业学历层次,专业代码 FROM 用户专业 WHERE 账号=%s ORDER BY 1,2 FOR UPDATE", (account,))
+                    majors = cursor.fetchall()
+                    if (current != (expected.display_name, expected.degree, expected.preferred_region, expected.interests)
+                            or majors != [(m.level, m.code) for m in expected.majors]):
+                        raise HTTPException(409, "资料已变化，请重新确认")
                 cursor.execute("""
                     INSERT INTO 用户 (账号, 称呼, 最高学历, 意向地区, 岗位兴趣) VALUES (%s, %s, %s, %s, %s) AS new
                     ON DUPLICATE KEY UPDATE 称呼 = new.称呼, 最高学历 = new.最高学历,

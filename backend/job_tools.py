@@ -32,7 +32,7 @@ class JobQuery(MoreFilters):
 TOOL = {"type": "function", "function": {
     "name": "search_positions",
     "description": (
-        "查询本地职位、统计、排序、看岗位详情、比较、按个人资料推荐或检索收藏。"
+        "查询本地职位、统计、排序、看岗位详情、比较、按个人资料推荐，不操作收藏。"
         "按招录人数降序。一个查询内条件取交集。比较不同机关或职位时分别调用。"
         "agency为机关名，department为用人部门，vacancies为最低人数，experience为已有基层经历月数。"
         "只填明确条件，未提及的字段省略。国考仅覆盖2027市场监管总局，京考覆盖2026和2027。"

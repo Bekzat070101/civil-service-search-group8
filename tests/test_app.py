@@ -9,7 +9,7 @@ base = {"location": "杭州", "degree": "本科", "major": "统计学"}
 
 def test_page():
     home = BeautifulSoup(client.get("/").text, "html.parser")
-    assert "考公查AI助手" in home.select_one(".assistant-name").get_text()
+    assert "公考查 AI 助手" in home.select_one(".assistant-name").get_text()
     assert home.h1.get_text() == "读懂招考政策，找准报考方向"
     assert len(home.select(".examples button")) == 3
     assert "职位条件核对" in client.get("/positions").text
@@ -17,7 +17,7 @@ def test_page():
 
 
 def test_pages_share_navigation_and_project_catalog():
-    expected_navigation = ["/", "/positions", "/documents", "/announcements", "/positions?view=saved", "/profile"]
+    expected_navigation = ["/", "/positions", "/documents", "/positions?view=saved", "/profile"]
     for url in expected_navigation:
         page = BeautifulSoup(client.get(url).text, "html.parser")
         links = page.select('header nav > a, #personal a')

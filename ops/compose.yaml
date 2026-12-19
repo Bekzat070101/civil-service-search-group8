@@ -13,7 +13,7 @@ services:
       GROUP8_DB_PASSWORD: "${MYSQL_APP_PASSWORD:?set MYSQL_APP_PASSWORD}"
       GROUP8_QDRANT_URL: http://qdrant:6333
       GROUP8_OLLAMA_URL: http://ollama:11434
-      GROUP8_POLICY_MODEL: "${GROUP8_POLICY_MODEL:-qwen3:4b}"
+      DEEPSEEK_API_KEY: "${DEEPSEEK_API_KEY:-}"
       GROUP8_COOKIE_SECURE: "${GROUP8_COOKIE_SECURE:-0}"
     volumes:
       - sources:/app/data

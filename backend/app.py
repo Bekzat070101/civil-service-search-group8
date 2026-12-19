@@ -9,18 +9,14 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from mysql.connector import Error
-from pydantic import BaseModel, Field, StringConstraints
-from backend.policy import answer_policy
-from backend.policy import GeneratorUnavailable
-from backend.job_intent import suggest_filters
+from pydantic import BaseModel, Field
 from backend.health import readiness
 from backend.auth import router as account_router
 from backend.chat import router as chat_router
 from backend.conversations import router as conversations_router
-from backend.policy_model import select_excerpts, verify_excerpts
 from backend.positions import MoreFilters, list_positions
 from domain.projects import PROJECTS, PROJECT_ANNOUNCEMENTS
-from backend.profiles import router as profile_router
+from backend.profiles import router as profile_router, major_catalog
 from backend.demo.workflow import Filters, run_query
 from retrieval.hybrid import search as retrieve_documents
 from retrieval.services import VectorUnavailable
@@ -63,21 +59,9 @@ class PositionFilters(MoreFilters):
     project: str = Field("", max_length=128)
 
 
-class PolicyQuestion(BaseModel):
-    project: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=128)]
-    question: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=200)]
-
-
-class JobRequest(BaseModel):
-    question: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=200)]
-
-
-@app.post("/api/positions/suggest")
-def position_suggestion(body: JobRequest):
-    try:
-        return {"filters": suggest_filters(body.question)}
-    except GeneratorUnavailable as error:
-        raise HTTPException(503, "条件识别暂不可用，可以直接填写筛选条件。") from error
+@app.get("/api/majors")
+def public_majors():
+    return major_catalog()
 
 
 @app.get("/api/positions")
@@ -143,23 +127,13 @@ def notice_page(request: Request, year: str = "", region: str = "", series: str 
 @app.get("/documents")
 def documents(request: Request, view: Literal["search", "answer"] = "search"):
     return templates.TemplateResponse(request, "documents.html", {
-        "active": "documents", "projects": PROJECTS, "policy_view": view == "answer",
+        "active": "documents", "projects": PROJECTS, "policy_view": False,
     })
 
 
 @app.get("/profile")
 def profile_page(request: Request):
     return templates.TemplateResponse(request, "profile.html", {"active": "profile", "projects": PROJECTS})
-
-
-@app.post("/api/policy/answer")
-def policy_answer(body: PolicyQuestion):
-    if body.project not in PROJECT_ANNOUNCEMENTS:
-        raise HTTPException(404, "未找到该招录项目")
-    try:
-        return answer_policy(body.question, body.project, select_excerpts, verify_excerpts)
-    except (OSError, ValueError) as error:
-        raise HTTPException(503, "公文索引暂不可用") from error
 
 
 @app.get("/api/documents")

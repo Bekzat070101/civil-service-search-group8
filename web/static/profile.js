@@ -30,7 +30,9 @@ function showProfile(profile) {
   for (const name of ['display_name', 'degree', 'preferred_region', 'interests']) {
     form.elements.namedItem(name).value = profile[name] ?? '';
   }
-  form.elements.majors.value = profile.majors.map(major => major.level + ' ' + major.code).join('\n');
+  selected = [...profile.majors];
+  renderMajors();
+  options.hidden = true;
   document.querySelector('#account-name').textContent = '当前账号 · ' + activeAccount;
   access.hidden = true;
   form.hidden = false;
@@ -64,22 +66,66 @@ async function loadProfile() {
     requestJson('/api/profile', 'GET', null, true),
     requestJson('/api/profile/catalog', 'GET'),
   ]);
+  directory = catalog;
   showProfile(profile || {majors: []});
-  document.querySelector('#profile-catalog').replaceChildren(...catalog.map(item => {
-    const entry = document.createElement('li');
-    entry.textContent = [item.level, item.code, item.name].filter(Boolean).join(' · ');
-    return entry;
-  }));
-  statusLine.textContent = profile ? '资料已读取。' : '此账号尚未保存资料。';
+  statusLine.textContent = profile ? '' : '此账号尚未保存资料。';
 }
 
-function majorRows() {
-  return form.elements.majors.value.split('\n').map(line => line.trim()).filter(Boolean).map(line => {
-    const match = /^(\S+)\s+([A-Za-z0-9]{1,32})$/.exec(line);
-    if (!match) throw new Error('专业请按每行「学历层次 专业代码」填写。');
-    return {level: match[1], code: match[2]};
-  });
+let directory = [], selected = [];
+const picker = document.querySelector('#major-search');
+const options = document.querySelector('#major-options');
+const chips = document.querySelector('#major-list');
+const same = (a,b) => a.level === b.level && a.code === b.code;
+function majorRows() { return selected.map(({level,code}) => ({level,code})); }
+function renderMajors() {
+  chips.replaceChildren(...selected.map(item => {
+    const major = directory.find(m => same(m,item)) || item;
+    const tag = document.createElement('button');
+    tag.type = 'button';
+    tag.textContent = [major.name, major.level, major.code, '×'].filter(Boolean).join('  ');
+    tag.setAttribute('aria-label','移除 '+tag.textContent.slice(0,-1));
+    tag.onclick = () => {
+      selected = selected.filter(m => !same(m,item));
+      renderMajors();
+      picker.focus();
+    };
+    return tag;
+  }));
 }
+function suggest() {
+  const q = picker.value.trim().toLowerCase();
+  options.hidden = !q;
+  if (!q) return;
+  const degree = form.elements.degree.value;
+  const level = ['硕士','博士'].includes(degree) ? '研究生' : degree;
+  const rank = m => (m.level===level ? 0:2) + ([m.name,m.code.toLowerCase()].includes(q)?0:1);
+  const matches = directory.filter(m => (m.name+' '+m.code).toLowerCase().includes(q) && !selected.some(x=>same(x,m)))
+    .sort((a,b)=>rank(a)-rank(b)).slice(0,12);
+  options.replaceChildren(...matches.map(m=>{
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = [m.name,m.level,m.code].join(' · ');
+    button.onclick = () => {
+      if(selected.length>=30) { statusLine.textContent='最多选择 30 个专业'; return; }
+      selected.push(m);
+      picker.value = '';
+      options.hidden = true;
+      renderMajors();
+      picker.focus();
+    };
+    return button;
+  }));
+  if(!matches.length) options.textContent='没有匹配的可选专业，请试试更短的关键词';
+}
+picker.oninput = picker.onfocus = suggest;
+document.querySelector('.major-picker').addEventListener('keydown', e=>{
+  if(e.isComposing) return;
+  if(e.key==='Escape'){options.hidden=true;picker.focus();options.hidden=true;}
+  if(e.target===picker && e.key==='Enter'){e.preventDefault(); if(!options.hidden) options.querySelector('button')?.click();}
+  if(e.key==='ArrowDown' && !options.hidden){e.preventDefault(); (e.target===picker?options.firstElementChild:e.target.nextElementSibling)?.focus();}
+  if(e.key==='ArrowUp'){e.preventDefault();(e.target.previousElementSibling?.matches('button')?e.target.previousElementSibling:picker).focus();}
+});
+document.addEventListener('click',e=>{if(!e.target.closest('.major-picker')) options.hidden=true;});
 
 access.addEventListener('submit', async event => {
   event.preventDefault();
@@ -96,7 +142,7 @@ access.addEventListener('submit', async event => {
     statusLine.textContent = registering ? '正在注册…' : '正在登录…';
     await requestJson('/api/account/' + (registering ? 'register' : 'login'), 'POST', {account, password});
     accountChanged();
-    location.replace('/profile');
+    location.replace(new URLSearchParams(location.search).get('from') === 'chat' ? '/' : '/profile');
   } catch (error) {
     statusLine.dataset.error = 'true';
     statusLine.textContent = error.message || '账号服务暂不可用。';
@@ -106,6 +152,16 @@ access.addEventListener('submit', async event => {
   }
 });
 
+const feedback = document.querySelector('#save-feedback');
+let feedbackTimer;
+function flashSave(text, error=false) {
+  clearTimeout(feedbackTimer);
+  feedback.hidden=false;
+  feedback.classList.toggle('failed', error);
+  feedback.textContent=text;
+  feedbackTimer=setTimeout(()=>feedback.hidden=true, error?6000:3200);
+}
+form.addEventListener('input',()=>feedback.hidden=true);
 form.addEventListener('submit', async event => {
   event.preventDefault();
   if (pending) return;
@@ -114,10 +170,11 @@ form.addEventListener('submit', async event => {
     const profile = Object.fromEntries(new FormData(form));
     profile.majors = majorRows();
     showProfile(await requestJson('/api/profile', 'PUT', profile));
-    statusLine.textContent = '资料已保存。';
+    statusLine.textContent = '';
+    flashSave('✓  个人资料已保存');
   } catch (error) {
     if (error.status === 401) signedOut();
-    statusLine.textContent = error.message || '无法保存资料。';
+    flashSave(error.message || '无法保存资料，请重试。',true);
   } finally {
     pending = false;
   }

@@ -81,7 +81,7 @@ def database():
             sp.run(["mysql", *MYSQL, "--default-character-set=utf8mb4"], input=content, check=True)
     with connect() as db, db.cursor() as cursor:
         cursor.execute("SHOW TABLES")
-        if not {"职位收藏", "AI会话", "AI问答", "AI职位引用", "AI政策引用"}.issubset(row[0] for row in cursor.fetchall()):
+        if not {"职位收藏", "ai会话", "ai问答", "ai职位引用", "ai政策引用"}.issubset(row[0].casefold() for row in cursor.fetchall()):
             cursor.execute("SELECT @@datadir")
             if not DB.samefile(cursor.fetchone()[0]):
                 raise RuntimeError("请先在外部数据库执行 database/auth.sql 更新收藏和会话表")
@@ -123,13 +123,6 @@ def vectors(client):
     print("向量模型和公文索引匹配")
 
 
-def policy(client):
-    start(11434, ["ollama", "serve"], OLLAMA_HOST="127.0.0.1:11434")
-    if "qwen3:4b" not in [m["name"] for m in models(client, 11434)]:
-        raise RuntimeError("缺少 qwen3:4b")
-    print("问答模型已安装")
-
-
 def main():
     RUN.mkdir(parents=True, exist_ok=True)
     if not INDEX.exists():
@@ -138,17 +131,13 @@ def main():
     os.environ.update(GROUP8_DB_HOST=HOST, GROUP8_DB_PORT="43337", GROUP8_DB_USER="root",
                       GROUP8_DB_PASSWORD="", GROUP8_DB_NAME="公务员报考_第8组_开发",
                       GROUP8_SOURCE="mysql", GROUP8_COOKIE_SECURE="0",
-                      GROUP8_POLICY_OLLAMA_URL="http://127.0.0.1:11434", GROUP8_POLICY_MODEL="qwen3:4b",
                       GROUP8_QDRANT_URL="http://127.0.0.1:6333", GROUP8_OLLAMA_URL="http://127.0.0.1:11435",
                       GROUP8_EMBED_MODEL="qwen3-embedding:0.6b")
     database()
     with httpx.Client(trust_env=False, timeout=20) as client:
-        for name, task in [("向量检索", vectors), ("政策问答", policy)]:
+        for name, task in [("向量检索", vectors)]:
             if task is vectors and not (RUN / "qdrant/qdrant.exe").exists() and not listening(6333):
                 print("未安装向量服务，可使用公文关键词检索。")
-                continue
-            if task is policy and not listening(11434) and not (Path.home() / ".ollama/models/manifests/registry.ollama.ai/library/qwen3/4b").exists():
-                print("未配置问答模型，跳过 AI 问答。")
                 continue
             try:
                 task(client)

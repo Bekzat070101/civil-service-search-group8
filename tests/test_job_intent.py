@@ -11,10 +11,7 @@ def test_position_suggestion_only_returns_explicit_supported_fields(monkeypatch)
     monkeypatch.setattr(job_intent, "chat", lambda *args: json.dumps({
         "keyword": "财会", "location": "上海", "degree": "本科", "major": "法学",
     }))
-    result = TestClient(app).post("/api/positions/suggest", json={
-        "question": "2026京考，本科法学，想找财会职位",
-    })
-    assert result.json()["filters"] == {
+    assert job_intent.suggest_filters("2026京考，本科法学，想找财会职位") == {
         "keyword": "财会", "degree": "本科", "major": "法学",
         "project": source_config("beijing_2026")["project"]["name"],
     }
@@ -34,5 +31,5 @@ def test_model_disabled_leaves_standard_position_api_available(monkeypatch):
     assert job_intent.chat is policy_model.chat
     client = TestClient(app)
     response = client.post("/api/positions/suggest", json={"question": "查本科职位"})
-    assert response.status_code == 503
+    assert response.status_code == 404
     assert client.get("/").status_code == 200

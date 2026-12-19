@@ -5,16 +5,6 @@ body {
   isolation:isolate;
   background:var(--bg);
 }
-body::before {
-  content:"";
-  position:absolute;
-  inset:0;
-  z-index:-1;
-  pointer-events:none;
-  background:url(beijing.svg) no-repeat right bottom / min(58vw,900px) auto;
-  opacity:.23;
-  mask-image:linear-gradient(to top,black 0,black 10%,transparent 32%);
-}
 .assistant {
   width:min(810px,90%);
   margin:clamp(68px,13vh,155px) auto 0;
@@ -74,17 +64,13 @@ body::before {
 }
 .examples button + button { border-top:1px solid var(--line) }
 .examples svg { width:20px; height:20px; flex:none; color:var(--accent) }
-.examples button::after { content:'↗'; margin-left:auto; color:var(--accent); font-size:18px }
+
 .examples button:hover { color:var(--accent); background:#ffffff80 }
-#choices { display:flex; gap:10px; align-items:center; justify-content:center; flex-wrap:wrap; margin-top:20px }
-#choices button { padding:8px 16px; background:white; color:var(--accent); border:1px solid var(--line); border-radius:24px }
-#choices button:hover { background:var(--wash) }
 @media (max-width:610px) {
   body::before { background-size:100% auto }
   .assistant { margin-top:9vh }
   .assistant h1 { margin:12px auto 26px; font-size:clamp(20px,6.7vw,34px) }
   #ask textarea { font-size:16px }
-  #choices p { width:100% }
   .examples button { font-size:15px; gap:9px; padding:13px 1px }
 }
 
@@ -113,7 +99,6 @@ body::before {
 }
 #messages strong { display:block; color:var(--accent); margin-bottom:8px; font-size:15px }
 #chat-status { color:var(--muted); font-size:15px }
-.chatting #choices { justify-content:flex-start; gap:8px; font-size:14px }
 .chatting #ask { position:sticky; bottom:14px; padding:14px; flex-direction:row; align-items:center; gap:8px }
 .chatting #ask textarea { flex:1; height:54px; font-size:16px }
 #stop svg { width:20px; height:20px }
@@ -121,7 +106,6 @@ body::before {
   .chatting { min-height:calc(100svh - 136px); margin-top:18px }
   .chat-bar { font-size:12px }
   #messages article { font-size:16px }
-  .chatting #choices button { padding:7px 10px; font-size:13px }
 }
 
 .assistant:not(.chatting) .chat-bar {
@@ -188,24 +172,67 @@ body::before {
 .policy-sources a { font-size:14px }
 
 #ask { position:relative }
-#ask #web-search {
-  position:absolute; bottom:22px; left:24px;
-  display:flex; align-items:center; gap:6px; width:auto; height:38px;
-  padding:0 14px; border-radius:20px; border:1px solid var(--line);
-  background:white; color:var(--muted); font-size:14px; font-weight:500;
-}
-#ask #web-search:hover { color:var(--accent); border-color:#9694d3 }
-#ask #web-search:focus { background:#eeedff; color:var(--accent); border-color:#aaa7ee }
-.chatting #ask #web-search { position:static; align-self:center; flex-shrink:0 }
 .chatting #ask textarea { min-width:0 }
 .web-source { display:block; padding-top:10px; overflow-wrap:anywhere }
 .web-source + .web-source { border-top:1px solid var(--line) }
-@media (max-width:600px) {
-  .chatting #ask #web-search { padding:0 9px }
-  .chatting #ask #web-search { font-size:12px; max-width:90px }
-}
-
-#ask select#web-search { display:block; cursor:pointer; color:var(--accent); background:#f6f6ff }
 .copy-answer { float:right; font-size:13px; color:var(--muted); padding:3px 8px }
 .copy-answer:hover { color:var(--accent) }
 #messages[aria-busy=true] article:last-child .copy-answer { visibility:hidden }
+
+.scope-note {text-align:center;font-size:13px;color:#63657b;margin:14px auto}
+.chatting .scope-note,.assistant [hidden] {display:none!important}
+#sign-in,.confirm-profile button {color:var(--accent);padding:10px 16px;border-radius:12px;background:#eeedff}
+.confirm-profile {display:flex;gap:12px;margin:14px 0}
+.confirm-profile button:first-child {background:var(--accent);color:white}
+.assistant {width:min(780px,92%)}
+.assistant:not(.chatting) {margin-top:clamp(90px,15vh,164px)}
+.assistant:not(.chatting) .chat-bar {width:min(790px,92%);top:96px;padding:0}
+.assistant h1 {font-size:clamp(23px,4.6vw,43px);letter-spacing:-.045em;line-height:1.25;margin:15px auto 35px}
+.assistant-name {font-size:15px}
+#ask {border-radius:28px;border-color:#17193412;box-shadow:0 12px 35px #1414280f;padding:20px}
+#ask textarea {font-size:17px}
+#ask button {width:42px;height:42px;border-radius:50%;flex:none}
+.scope-note {color:#73737e;font-size:12px;line-height:1.7}
+.examples {display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:30px 0}
+.examples button,.examples button+button {border:0;border-radius:22px;padding:18px 20px;display:flex;flex-direction:column;align-items:start;justify-content:start;font-size:14px;line-height:1.65;background:white;color:var(--ink);box-shadow:0 4px 18px #14142807}
+.examples button:hover {background:white;box-shadow:0 10px 26px #14142812;transform:translateY(-2px)}
+.examples svg {width:35px;height:35px;background:#efeffa;border-radius:12px;padding:7px}
+.examples button:nth-child(2) svg {background:#e4f3ef;color:#317467}
+.examples button:nth-child(3) svg {background:#fcf0df;color:#986124}
+.chatting {margin-top:22px}
+.chatting #ask {z-index:3;background:#ffffffed;backdrop-filter:blur(20px);padding:12px 14px;border-radius:26px;box-shadow:0 6px 32px #15182e14}
+.chatting #ask textarea {height:46px;line-height:23px}
+#messages article {font-size:16px;line-height:1.8;margin:28px 0 42px}
+#messages strong {font-size:14px;margin-bottom:12px}
+.user-message {background:#e8e9f5;color:#282c51;border-radius:21px;margin-bottom:26px}
+.position-results,.profile-change,.policy-sources {background:white;border-radius:22px;box-shadow:0 6px 25px #14142808;border:1px solid #1414280d;padding:18px 22px}
+.position-results a[aria-haspopup] {display:flex;justify-content:space-between;align-items:center;gap:12px}
+.position-results a[aria-haspopup]::after {content:'›';font-size:22px;color:var(--accent)}
+.position-results a:hover {text-decoration:none}
+.profile-change {max-width:520px}
+.profile-change h3 {font-size:17px;margin-bottom:12px}
+.change-row {display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--line);font-size:15px}
+.change-row span:first-child {min-width:78px;color:var(--muted)}
+.change-row b {color:var(--accent)}
+.confirm-profile {margin:12px 0 0;font-size:14px;align-items:center}
+.confirm-profile button {border-radius:22px;padding:8px 18px;font-weight:600}
+.confirm-profile button+button {background:var(--bg);color:var(--muted)}
+@media(max-width:620px){
+ .examples {grid-template-columns:1fr;gap:9px;margin-top:18px}
+ .examples button,.examples button+button {flex-direction:row;align-items:center;padding:12px 14px;border-radius:18px}
+ .assistant:not(.chatting) .chat-bar {top:76px}
+ #messages article {font-size:15px}
+ .position-results,.profile-change,.policy-sources {padding:15px}
+ .change-row {gap:8px}
+ .change-row span:first-child {min-width:60px}
+}
+
+.confirm-profile {scroll-margin-bottom:145px}
+.change-row span,.change-row b {white-space:pre-wrap;overflow-wrap:anywhere;min-width:0}
+#messages article:last-child {scroll-margin-bottom:130px}
+
+.chatting #ask textarea {height:46px;line-height:24px;padding:11px 8px;resize:none;overflow-y:auto}
+@supports (field-sizing:content) {
+  .chatting #ask textarea {field-sizing:content;height:auto;min-height:46px;max-height:142px}
+}
+.confirm-profile.saved-ok {color:#12664c;font-weight:600;background:#e8f7ef;padding:10px 14px;border-radius:13px}

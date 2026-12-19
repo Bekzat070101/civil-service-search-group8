@@ -4,11 +4,9 @@ const ask = document.querySelector('#ask');
 const question = ask.querySelector('textarea');
 const conversation = document.querySelector('#conversation');
 const messages = document.querySelector('#messages');
-const choices = document.querySelector('#choices');
 const chatStatus = document.querySelector('#chat-status');
 const send = ask.querySelector('[type="submit"]');
 const stopButton = document.querySelector('#stop');
-const webSearch = ask.querySelector('#web-search');
 const turns = [];
 let activeChat;
 let store;
@@ -60,16 +58,14 @@ async function readReply(payload, signal, append) {
       if (part.error) throw new Error(part.error);
       if (part.done) return;
       if (part.status) chatStatus.textContent = part.status;
-      if (part.text || part.citations) append(part.text || "", part.positions, part.citations);
+      if (part.text || part.citations) append(part.text || "", part.positions, part.citations, part.proposal);
     }
   }
 }
 
 function setBusy(busy) {
-  webSearch.disabled = busy;
   stopButton.hidden = !busy;
   send.hidden = busy;
-  choices.hidden = busy;
   messages.setAttribute('aria-busy', String(busy));
 }
 
@@ -81,7 +77,54 @@ function positionLink(filters, saved, detail) {
   link.href = '/positions' + (saved ? '?view=saved' : '') + '#' + params;
   link.target = '_blank';
   link.rel = 'noopener';
+  if (detail) {
+    link.removeAttribute('target');
+    link.setAttribute('aria-haspopup','dialog');
+    link.onclick = event => { event.preventDefault(); openPosition(filters, link); };
+  }
   return link;
+}
+
+let detailRequest;
+async function openPosition(filters, link) {
+  detailRequest?.abort();
+  const request = detailRequest = new AbortController();
+  trigger = link;
+  const panel = document.querySelector('#detail');
+  panel.textContent = '正在读取职位…';
+  drawer.showModal();
+  drawer.addEventListener('close',()=>request.abort(),{once:true});
+  try {
+    const response = await fetch('/api/positions?' + new URLSearchParams(filters), {signal:request.signal});
+    if (!response.ok) throw new Error();
+    const {jobs} = await response.json();
+    const matches = jobs.filter(j=>j.project===filters.project && j.agency===filters.agency && j.code===filters.keyword);
+    if(matches.length!==1) throw new Error();
+    const job = matches[0];
+    const {account,keys} = await sessionReady;
+    if(request.signal.aborted) return;
+    let busy=false;
+    detail(job, {onclick:async()=>{
+      if(busy) return;
+      busy=true;
+      const id=jobId(job), saved=!keys.has(id);
+      try {
+        const result=await fetch('/api/account/favorite',{method:'PUT',headers:{'Content-Type':'application/json','X-Active-Account':account},body:JSON.stringify({key:job.key,saved})});
+        if(!result.ok) throw new Error();
+        saved ? keys.add(id) : keys.delete(id);
+        document.querySelector('#count').textContent=keys.size;
+        notify(saved?'已收藏':'已取消收藏');
+      } catch { notify('收藏未更新，请检查登录状态'); }
+      finally {busy=false;}
+    }},keys);
+    drawer.scrollTop=0;
+  } catch {
+    if(!request.signal.aborted){
+      const close=element('button','← 返回对话','back');
+      close.onclick=showList;
+      panel.replaceChildren(close,element('p','暂时无法定位该职位，请稍后重试。'));
+    }
+  }
 }
 
 function drawCitations(answer, citations) {
@@ -172,7 +215,7 @@ function renderTurn(turn) {
   prompt.className = 'user-message';
   prompt.textContent = turn.question;
   const label = document.createElement('strong');
-  label.textContent = '✦ 考公查AI助手';
+  label.textContent = '✦ 公考查 AI 助手';
   const answer = document.createElement('p');
   const copy = document.createElement('button');
   copy.type = 'button';
@@ -195,13 +238,8 @@ function renderTurn(turn) {
   return answer;
 }
 
-function updateActions(text) {
-  const unsupported = text.length > 200 || text.length < 2;
-  document.querySelector('#find-position').hidden = unsupported || Boolean(turns.at(-1)?.positions?.length);
-  document.querySelector('#find-policy').hidden = unsupported;
-}
-
 async function reply(text, previous = null) {
+  document.querySelectorAll('.confirm-profile:has(button)').forEach(box => box.textContent='预览已过期');
   const controller = new AbortController();
   activeChat = controller;
   const history = turns.filter(turn => turn.complete).slice(-4)
@@ -219,11 +257,14 @@ async function reply(text, previous = null) {
   setBusy(true);
   window.scrollTo(0, document.documentElement.scrollHeight);
   try {
-    await readReply({question: text, history, web_search: {auto: null, web: true, local: false}[webSearch.value]}, controller.signal, (delta, positions, citations) => {
+    const last = turns.slice(0,-1).reverse().find(t => t.complete && t.positions?.length === 1)?.positions[0];
+    const last_filters = last ? last.filters : null;
+    await readReply({question: text, history, last_filters}, controller.signal, (delta, positions, citations, proposal) => {
+      if (proposal) turn.proposal = proposal;
       if (controller.signal.aborted) return;
       const atBottom = document.documentElement.scrollHeight - innerHeight - scrollY < 100;
       if (positions) turn.positions.push({...positions, start: turn.answer.length, length: delta.length});
-      if (citations) turn.citations.push(...citations);
+      if (citations) turn.citations = citations;
       turn.answer += delta;
       if (positions || citations) drawAnswer(answer, turn);
       else answer.append(delta);
@@ -241,6 +282,7 @@ async function reply(text, previous = null) {
     chatId = id;
     version = result.version;
     turn.complete = true;
+    if (turn.proposal) attachConfirmation(answer.parentElement, turn.proposal);
     store.current = id;
     chatStatus.textContent = '';
   } catch (error) {
@@ -258,7 +300,6 @@ async function reply(text, previous = null) {
       setBusy(false);
       openHistory.disabled = false;
       newChat.disabled = false;
-      updateActions(text);
     }
   }
 }
@@ -276,13 +317,7 @@ ask.addEventListener('submit', event => {
   reply(text);
 });
 stopButton.onclick = () => activeChat?.abort();
-document.querySelector('#retry').onclick = () => {
-  const last = turns.pop();
-  messages.lastElementChild.remove();
-  reply(last.question, last);
-};
 function resetChat() {
-  webSearch.value = 'auto';
   chatId = null;
   version = 0;
   activeChat?.abort();
@@ -304,15 +339,6 @@ newChat.onclick = () => {
   store.current = null;
   question.focus();
 };
-document.querySelector('#find-position').onclick = () => {
-  sessionStorage.setItem('assistant-position', turns.at(-1).question);
-  location.assign('/positions');
-};
-document.querySelector('#find-policy').onclick = () => {
-  sessionStorage.setItem('assistant-policy', turns.at(-1).question);
-  location.assign('/documents?view=answer');
-};
-
 function showRecords() {
   list.replaceChildren();
   const filter = search.value.trim().toLowerCase();
@@ -370,7 +396,6 @@ async function loadChat(id) {
       turns.push(turn);
       renderTurn(turn);
     }
-    updateActions(turns.at(-1).question);
     panel.close();
     window.scrollTo(0, document.documentElement.scrollHeight);
   } catch (error) {
@@ -414,10 +439,73 @@ sessionReady.then(async state => {
     openHistory.textContent = '账号状态读取失败，点击重试';
     return;
   }
+  if (!state.account) {
+    question.disabled = true;
+    question.placeholder = '登录后可查询职位、核对政策和管理个人资料';
+    document.querySelector('#sign-in').hidden = false;
+    send.hidden = true;
+    document.querySelector('.chat-bar').hidden = true;
+    document.querySelector('.examples').hidden = true;
+    return;
+  }
   store = historyStore(state.account);
-  document.querySelector('#history-scope').textContent = state.account
-    ? '已保存至账号 ' + state.account
-    : '访客会话仅保存在此浏览器中，使用此浏览器的人都可以查看。';
+  document.querySelector('#history-scope').textContent = '已保存至账号 ' + state.account;
   if (store.current) await loadChat(store.current);
   send.disabled = openHistory.disabled = false;
 });
+function attachConfirmation(article, proposal) {
+  const actions = document.createElement('div');
+  actions.className = 'confirm-profile';
+  const confirm = document.createElement('button');
+  const cancel = document.createElement('button');
+  confirm.textContent = '确认修改';
+  cancel.textContent = '取消';
+  cancel.onclick = () => actions.textContent = '已取消，资料未修改。';
+  confirm.onclick = async () => {
+    confirm.disabled = cancel.disabled = true;
+    try {
+      const {account} = await sessionReady;
+      const response = await fetch('/api/profile', {
+        method: 'PUT', headers: {'Content-Type':'application/json', 'X-Active-Account':account},
+        body: JSON.stringify({...proposal.after, expected:proposal.before})
+      });
+      actions.classList.toggle('saved-ok', response.ok);
+      actions.textContent = response.ok ? '✓  已保存到我的资料' :
+        response.status === 409 ? '资料已变化，请重新提问。' : '未保存，请核对登录状态和资料。';
+    } catch { actions.textContent = '无法确认保存结果，请到个人中心核对。'; }
+  };
+  actions.append(confirm, cancel);
+  const card = document.createElement('div');
+  card.className = 'profile-change';
+  const body = article.querySelector('.user-message ~ p');
+  const labels = {display_name:'称呼', degree:'最高学历', preferred_region:'意向地区', interests:'岗位兴趣'};
+  card.append(element('h3','确认更新个人资料？'));
+  for(const [field,label] of Object.entries(labels)){
+    const before = proposal.before[field], after = proposal.after[field];
+    if(before === after) continue;
+    const row = element('div',null,'change-row');
+    row.append(element('span',label),element('span',before || '未填写'),element('span','→'),element('b',after || '清空'));
+    card.append(row);
+  }
+  const added = proposal.after.majors.filter(item=>!proposal.before.majors.some(old=>old.code===item.code && old.level===item.level));
+  for(const item of added) {
+    const row=element('div',null,'change-row');
+    row.append(element('span','添加专业'),element('b',item.level+' · '+item.code));
+    card.append(row);
+  }
+  for(const item of proposal.before.majors.filter(m=>!proposal.after.majors.some(x=>x.level===m.level && x.code===m.code))){
+    const row=element('div',null,'change-row');
+    row.append(element('span','移除专业'),element('b',item.level+' · '+item.code));
+    card.append(row);
+  }
+  if(!card.querySelector('.change-row')){
+    body.textContent='当前资料已是这个设置，无需修改。';
+    return;
+  }
+  body.hidden=true;
+  card.append(actions);
+  article.append(card);
+  requestAnimationFrame(() => {
+    if(card.isConnected) actions.scrollIntoView({block:'nearest'});
+  });
+}
