@@ -76,3 +76,13 @@ form.addEventListener('submit', async event => {
     }
   }
 });
+
+if (form.dataset.view === 'answer') {
+  const draft = sessionStorage.getItem('assistant-policy');
+  if (draft) {
+    sessionStorage.removeItem('assistant-policy');
+    form.elements.q.value = draft;
+    form.elements.project.focus();
+    statusLine.textContent = '请确认招录项目，再查找政策依据。';
+  }
+}

@@ -312,7 +312,8 @@ function switchView(saved) {
   $('h1').textContent = saved ? '我的收藏' : '公务员职位库';
   $('#subtitle').textContent = saved ? savedCaption() : '国考与北京市考';
   $('#job-intent').hidden = saved;
-  const url = new URL(location.href);
+  $('#personal').open = false;
+  const url = new URL('/positions', location.origin);
   if (saved) url.searchParams.set('view', 'saved');
   else url.searchParams.delete('view');
   history.replaceState(null, '', url);
@@ -365,7 +366,22 @@ updateExtraCount();
 document.addEventListener('keydown', event => {
   if (event.key === 'Escape' && !event.defaultPrevented) showList();
 });
-if (!savedOnly) {
+const linkedFilters = new URLSearchParams(location.hash.slice(1));
+if (linkedFilters.has('assistant')) {
+  for (const field of $('#filters').elements) {
+    if (field.name && linkedFilters.has(field.name)) field.value = linkedFilters.get(field.name);
+  }
+  updateExtraCount();
+  if (!$('#extra-count').hidden) showExtraFilters(true);
+  history.replaceState(null, '', location.pathname + location.search);
+} else if (!savedOnly) {
+  const question = sessionStorage.getItem('assistant-position');
+  if (question) {
+    sessionStorage.removeItem('assistant-position');
+    $('#job-intent').open = true;
+    $('#intent-form').elements.question.value = question;
+    $('#intent-form').requestSubmit();
+  }
   const params = new URLSearchParams(sessionStorage.getItem('position-profile-draft') || '');
   sessionStorage.removeItem('position-profile-draft');
   for (const name of ['location', 'degree', 'major']) {
@@ -378,5 +394,9 @@ sessionReady.then(state => {
   favorites = state.keys || new Set();
   if (savedOnly) $('#subtitle').textContent = savedCaption();
   if (favoritesError) notify(favoritesError);
-  search();
+  search().then(() => {
+    if (linkedFilters.has('detail') && jobs.length === 1 && jobs[0].code === linkedFilters.get('keyword')) {
+      document.querySelector('#list .job')?.click();
+    }
+  });
 });

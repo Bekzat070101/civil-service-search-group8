@@ -8,18 +8,23 @@ base = {"location": "杭州", "degree": "本科", "major": "统计学"}
 
 
 def test_page():
-    assert "职位条件核对" in client.get("/").text
+    home = BeautifulSoup(client.get("/").text, "html.parser")
+    assert "考公查AI助手" in home.select_one(".assistant-name").get_text()
+    assert home.h1.get_text() == "读懂招考政策，找准报考方向"
+    assert len(home.select(".examples button")) == 3
+    assert "职位条件核对" in client.get("/positions").text
+    assert client.get("/?view=saved").text.count('id="filters"') == 1
 
 
 def test_pages_share_navigation_and_project_catalog():
-    expected_navigation = ["/", "/documents", "/?view=saved", "/profile"]
+    expected_navigation = ["/", "/positions", "/documents", "/announcements", "/positions?view=saved", "/profile"]
     for url in expected_navigation:
         page = BeautifulSoup(client.get(url).text, "html.parser")
-        links = page.select('header nav a')
+        links = page.select('header nav > a, #personal a')
         assert [link["href"] for link in links] == expected_navigation
         assert [link["href"] for link in links if link.get("aria-current") == "page"] == [url]
-        assert {link["href"] for link in page.select("#announcements a")} == set(PROJECT_ANNOUNCEMENTS.values())
-        if url != "/profile":
+        assert not page.select("nav.main-nav details")
+        if url not in {"/", "/profile", "/announcements"}:
             assert {item["value"] for item in page.select('select[name="project"] option[value]') if item["value"]} == set(PROJECT_ANNOUNCEMENTS)
 
 
@@ -102,3 +107,25 @@ def test_reject_stale_favorite_after_account_switch(monkeypatch):
     body = {"key": ["项目", "地区", "机关", "001"], "saved": False}
     response = client.put("/api/account/favorite", json=body, headers={"X-Active-Account": "first"})
     assert response.status_code == 401
+
+
+def test_notice_catalog_and_pagination():
+    data = client.get("/api/announcements").json()
+    assert len(data) > 10 and len({item["url"] for item in data}) == len(data)
+    assert set(PROJECT_ANNOUNCEMENTS.values()) <= {item["url"] for item in data}
+    assert data == sorted(data, key=lambda x: x["published"], reverse=True)
+    page = BeautifulSoup(client.get("/announcements").text, "html.parser")
+    assert len(page.select(".notice")) == 10
+    second = BeautifulSoup(client.get("/announcements" + page.select_one('[rel="next"]')["href"]).text, "html.parser")
+    assert second.select_one(".notice")["href"] == data[10]["url"]
+
+
+def test_notice_filters():
+    def rows(query):
+        return BeautifulSoup(client.get("/announcements?" + query).text, "html.parser").select(".notice")
+
+    matches = rows("region=北京&series=省考&year=2027&start=2026-11-09&end=2026-11-09")
+    assert len(matches) == 1 and "北京市" in matches[0].text
+    assert not rows("region=北京&series=国考")
+    assert not rows("start=2026-11-10&end=2026-11-01")
+    assert all("中央机关" in row.text for row in rows("series=国考"))

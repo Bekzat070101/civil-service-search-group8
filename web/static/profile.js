@@ -152,7 +152,7 @@ document.querySelector('#profile-apply').addEventListener('click', () => {
     return;
   }
   sessionStorage.setItem('position-profile-draft', params.toString());
-  location.assign('/');
+  location.assign('/positions');
 });
 
 pending = true;

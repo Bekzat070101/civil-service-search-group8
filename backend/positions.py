@@ -38,7 +38,7 @@ class MoreFilters(BaseModel, str_strip_whitespace=True):
     vacancies: int | None = Field(None, ge=1)
     category: str = Field("", max_length=64)
     rank: str = Field("", max_length=64)
-    politics: str = Field("", pattern="^(中共党员|共青团员|群众)?$")
+    politics: str = Field("", pattern="^(不限|中共党员|共青团员|群众)?$")
     experience: int | None = Field(None, ge=0, le=1200)
 
 
@@ -123,6 +123,8 @@ def matches_group(row, degree, major, filters=None):
     if filters:
         if filters.politics:
             raw = row.get("politics")
+            if filters.politics == "不限" and raw != "不限":
+                return False
             if raw != "不限" and filters.politics not in re.split(r"或|、|，", raw or ""):
                 return False
         if filters.experience is not None:

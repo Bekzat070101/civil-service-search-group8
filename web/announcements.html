@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}公考查 · 招录公告{% endblock %}
+{% block scripts %}<link rel="stylesheet" href="/static/announcements.css">{% endblock %}
+{% block content %}
+<main class="wrap notices">
+  <div class="heading"><div><h1>招录公告</h1><p>查看国考与各地省考公告，了解招录安排。</p></div></div>
+  <form action="/announcements" method="get" aria-label="筛选招录公告">
+    <div class="filter-fields">
+      {% for key, label, placeholder in [('year','招录年度','全部年度'),('region','招录地区','全部地区'),('series','招录序列','全部序列')] %}
+      <label>{{ label }}
+        <select name="{{ key }}">
+          <option value="">{{ placeholder }}</option>
+          {% for value in options[key] %}
+          <option value="{{ value }}"{% if filters[key] == value %} selected{% endif %}>{{ value }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      {% endfor %}
+      <label>发布起始日<input type="date" name="start" value="{{ start }}"></label>
+      <label>发布截止日<input type="date" name="end" value="{{ end }}"></label>
+    </div>
+    <div class="filter-footer"><a href="/announcements">重置筛选</a><button class="primary" type="submit">筛选公告</button></div>
+  </form>
+  <div class="toolbar"><h2>公告列表 <small>共 {{ total }} 条</small></h2><span>按发布日期从新到旧</span></div>
+  <section class="notice-list" aria-label="公告列表">
+    {% for row in rows %}
+    <a class="notice" href="{{ row.url }}" target="_blank" rel="noopener noreferrer">
+      <span class="series">{{ row.series }}</span>
+      <span class="notice-title">{{ row.project }}公告</span>
+      <span class="region">{{ row.region }}</span>
+      <time datetime="{{ row.published }}">{{ row.published }}</time>
+      <span class="out" aria-hidden="true">↗</span>
+    </a>
+    {% else %}
+    <div class="no-notices"><p>{{ error or '没有符合条件的公告，请放宽筛选条件。' }}</p><a href="/announcements">查看全部公告</a></div>
+    {% endfor %}
+  </section>
+  {% if links|length > 1 %}
+  <nav class="notice-pages" aria-label="公告分页">
+    {% if page > 1 %}<a rel="prev" href="{{ links[page-1] }}">上一页</a>{% endif %}
+    {% for number, link in links.items() %}
+    <a href="{{ link }}"{% if number == page %} aria-current="page"{% endif %}>{{ number }}</a>
+    {% endfor %}
+    {% if page < links|length %}<a rel="next" href="{{ links[page+1] }}">下一页</a>{% endif %}
+  </nav>
+  {% endif %}
+</main>
+{% endblock %}
