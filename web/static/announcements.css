@@ -1,0 +1,36 @@
+.notices .filter-fields { grid-template-columns:repeat(3,minmax(0,1fr)) repeat(2,minmax(155px,1.15fr)) }
+.notices .filter-fields :is(input,select) { height:44px }
+.notices .filter-footer { justify-content:flex-end; gap:24px; margin-top:18px }
+.notices .filter-footer a,.notices .toolbar span,.notices small { color:var(--muted); font-size:14px; font-weight:400 }
+.notices small { margin-left:8px; letter-spacing:0 }
+.notice-list { padding:0 25px; background:var(--paper); border-radius:23px; box-shadow:var(--shadow) }
+.notice { display:grid; grid-template-columns:auto 1fr 4em 7em auto; align-items:center; gap:20px; padding:22px 0; color:var(--ink) }
+.notice + .notice { border-top:1px solid var(--line) }
+.notice-title { font-size:17px; font-weight:600; line-height:1.55 }
+.notice:hover { text-decoration:none }
+.notice:hover .notice-title,.out { color:var(--accent) }
+.notice .series { color:var(--accent); background:var(--wash); font-size:13px; font-weight:600; border-radius:8px; padding:4px 10px }
+.notice time,.region { color:var(--muted); font-size:14px }
+.notice time { font-variant-numeric:tabular-nums; text-align:right }
+.out { font-size:20px }
+.notice-pages { display:flex; justify-content:center; align-items:center; gap:8px; margin:26px 0 }
+.notice-pages a { padding:7px 14px; border-radius:20px }
+.notice-pages [aria-current] { background:var(--accent); color:white }
+.no-notices { padding:48px 0; text-align:center; color:var(--muted) }
+.no-notices p { margin-bottom:12px }
+@media(max-width:900px) {
+  .notices .filter-fields { grid-template-columns:repeat(3,minmax(0,1fr)) }
+  .notice { gap:12px }
+}
+@media(max-width:680px) {
+  .notices .filter-fields { grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px }
+  .notices .filter-fields label:nth-child(3) { grid-column:1/-1 }
+  .notices .filter-fields :is(input,select) { padding:8px; font-size:14px }
+  .notices form,.notice-list { padding-inline:16px }
+  .notice { grid-template-columns:auto auto 1fr auto; gap:10px; padding:18px 0 }
+  .notice-title { grid-column:1/4; grid-row:1; font-size:16px }
+  .out { grid-column:4; grid-row:1 }
+  .notice time { text-align:left }
+  .notices .toolbar span { font-size:12px }
+  .notices h2 { font-size:19px }
+}

@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}考公查AI助手 · 公考查{% endblock %}
+{% block scripts %}
+  <link rel="stylesheet" href="/static/chat.css">
+  <script src="/static/chat.js" type="module"></script>
+{% endblock %}
+{% block content %}
+<main class="assistant">
+  <div class="chat-bar">
+    <button type="button" id="open-history" aria-haspopup="dialog">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 2 8M3 5v5h5M12 7v5l3 2"/></svg>历史会话
+    </button>
+    <button type="button" id="new-chat">＋ 新建对话</button>
+  </div>
+  <p class="assistant-name"><span aria-hidden="true">✦</span>考公查AI助手</p>
+  <h1>读懂招考政策，找准报考方向</h1>
+  <section id="conversation" aria-label="当前对话" hidden>
+    <div id="messages"></div>
+    <p id="chat-status" role="status"></p>
+    <div id="choices" hidden>
+      <button type="button" id="retry">重新回答</button>
+      <button type="button" id="find-position">筛选职位</button>
+      <button type="button" id="find-policy">查找政策依据</button>
+    </div>
+  </section>
+  <form id="ask" aria-label="考公查AI助手">
+    <textarea aria-label="招考或报考问题" placeholder="输入你的招考或报考问题" required maxlength="2000"></textarea>
+    <select id="web-search" aria-label="检索方式" title="智能检索会按需联网，选择仅查本地可关闭网页搜索">
+      <option value="auto">智能检索</option>
+      <option value="web">联网核实</option>
+      <option value="local">仅查本地</option>
+    </select>
+    <button type="submit" aria-label="发送问题">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>
+    </button>
+    <button type="button" id="stop" aria-label="停止生成" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg>
+    </button>
+  </form>
+  <section class="examples" aria-label="示例问题">
+    <button type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V4h8v3M3 12h18M10 12v2h4v-2"/></svg>
+      帮我筛选北京地区本科可报、不限政治面貌的岗位
+    </button>
+    <button type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6m-6 4h6m-6 4h4"/></svg>
+      公务员考试从报名到录用需要经历哪些环节？
+    </button>
+    <button type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16l-4-4M20 16H4l4 4"/></svg>
+      税务局和海关的招录条件有什么区别？
+    </button>
+  </section>
+</main>
+<dialog id="history-panel" aria-labelledby="history-heading">
+  <div class="history-head">
+    <h2 id="history-heading">历史会话</h2>
+    <button type="button" id="close-history" aria-label="关闭历史会话">×</button>
+  </div>
+  <p id="history-scope"></p>
+  <input id="history-search" type="search" placeholder="搜索会话标题" aria-label="搜索会话标题">
+  <p id="history-status" role="status"></p>
+  <div id="history-list"></div>
+</dialog>
+{% endblock %}

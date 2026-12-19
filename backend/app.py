@@ -1,3 +1,6 @@
+import json
+from datetime import date
+from urllib.parse import urlencode
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -12,6 +15,8 @@ from backend.policy import GeneratorUnavailable
 from backend.job_intent import suggest_filters
 from backend.health import readiness
 from backend.auth import router as account_router
+from backend.chat import router as chat_router
+from backend.conversations import router as conversations_router
 from backend.policy_model import select_excerpts, verify_excerpts
 from backend.positions import MoreFilters, list_positions
 from domain.projects import PROJECTS, PROJECT_ANNOUNCEMENTS
@@ -27,12 +32,14 @@ app = FastAPI(title="公考查 · 公务员职位库")
 app.mount("/static", StaticFiles(directory=WEB / "static"), name="static")
 app.include_router(profile_router)
 app.include_router(account_router)
+app.include_router(chat_router)
+app.include_router(conversations_router)
 
 
 @app.middleware("http")
 async def private_responses(request: Request, call_next):
     response = await call_next(request)
-    if request.url.path.startswith(("/api/account/", "/api/profile")):
+    if request.url.path.startswith(("/api/account/", "/api/profile", "/api/conversations")):
         response.headers["Cache-Control"] = "private, no-store"
     return response
 
@@ -82,14 +89,55 @@ def positions(filters: Annotated[PositionFilters, Query()]):
 
 
 @app.get("/")
-def index(request: Request, view: str = ""):
+def home(request: Request, view: str = ""):
+    if view == "saved":
+        return position_page(request, view)
+    return templates.TemplateResponse(request, "chat.html", {"active": "chat", "projects": PROJECTS})
+
+
+@app.get("/positions")
+def position_page(request: Request, view: str = ""):
     active = "saved" if view == "saved" else "positions"
     return templates.TemplateResponse(request, "index.html", {"active": active, "projects": PROJECTS})
 
 
+# The announcement directory also covers regions without imported position tables.
+NOTICES = sorted(json.loads((WEB.parent / "config/announcements.json").read_text(encoding="utf-8")),
+                 key=lambda item: item["published"], reverse=True)
+PAGE_SIZE = 10
+
+
 @app.get("/api/announcements")
 def announcements():
-    return [{"project": project, "url": url} for project, url in PROJECT_ANNOUNCEMENTS.items()]
+    return NOTICES
+
+
+@app.get("/announcements")
+def notice_page(request: Request, year: str = "", region: str = "", series: str = "",
+                start: str = "", end: str = "", page: int = Query(1, ge=1)):
+    filters = {"year": year, "region": region, "series": series}
+    options = {key: sorted({row[key] for row in NOTICES}, reverse=key == "year") for key in filters}
+    options["region"].sort(key=lambda value: value != "全国")
+    error = ""
+    try:
+        start = date.fromisoformat(start).isoformat() if start else ""
+        end = date.fromisoformat(end).isoformat() if end else ""
+        if start and end and start > end:
+            error = "开始日期不能晚于结束日期，请调整时间范围。"
+    except ValueError:
+        error = "请输入有效的发布日期。"
+    rows = [row for row in NOTICES if not error
+            and all(not value or row[key] == value for key, value in filters.items())
+            and (not start or row["published"] >= start) and (not end or row["published"] <= end)]
+    pages = max(1, (len(rows) + PAGE_SIZE - 1) // PAGE_SIZE)
+    page = min(page, pages)
+    params = {k: v for k, v in dict(filters, start=start, end=end).items() if v}
+    links = {n: "?" + urlencode(dict(params, page=n)) for n in range(1, pages + 1)}
+    return templates.TemplateResponse(request, "announcements.html", {
+        "active": "announcements", "options": options, "filters": filters,
+        "start": start, "end": end, "error": error, "total": len(rows),
+        "rows": rows[(page - 1) * PAGE_SIZE:page * PAGE_SIZE], "links": links, "page": page,
+    })
 
 
 @app.get("/documents")

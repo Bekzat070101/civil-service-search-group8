@@ -29,8 +29,7 @@ window.addEventListener('pageshow', event => {
   if (event.persisted) location.reload();
 });
 
-(() => {
-  const menu = document.querySelector('#announcements');
+document.querySelectorAll('header details').forEach(menu => {
   document.addEventListener('click', event => {
     if (!menu.contains(event.target)) menu.open = false;
   });
@@ -40,11 +39,12 @@ window.addEventListener('pageshow', event => {
     menu.open = false;
     menu.querySelector('summary').focus();
   });
-})();
+});
 
 (() => {
   const motion = matchMedia('(prefers-reduced-motion: no-preference) and (pointer: fine)');
   const heading = document.querySelector('.heading');
+  if (!heading) return;
   heading.addEventListener('pointermove', event => {
     if (!motion.matches) return;
     const bounds = heading.getBoundingClientRect();

@@ -80,11 +80,11 @@ def database():
             print("导入", script.name)
             sp.run(["mysql", *MYSQL, "--default-character-set=utf8mb4"], input=content, check=True)
     with connect() as db, db.cursor() as cursor:
-        cursor.execute("SHOW TABLES LIKE '职位收藏'")
-        if not cursor.fetchall():
+        cursor.execute("SHOW TABLES")
+        if not {"职位收藏", "AI会话", "AI问答", "AI职位引用", "AI政策引用"}.issubset(row[0] for row in cursor.fetchall()):
             cursor.execute("SELECT @@datadir")
             if not DB.samefile(cursor.fetchone()[0]):
-                raise RuntimeError("请先在外部数据库执行 database/auth.sql 添加收藏表")
+                raise RuntimeError("请先在外部数据库执行 database/auth.sql 更新收藏和会话表")
             sp.run(["mysql", *MYSQL, "--default-character-set=utf8mb4"],
                    input=(ROOT / "database/auth.sql").read_bytes(), check=True)
             db.commit()

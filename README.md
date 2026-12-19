@@ -2,10 +2,12 @@
 
 按学历、专业和地区查找公务员职位，打开官方原文核对报考条件。随项目附带 **3,148 个职位、4,614 组资格和 487 个公文片段**。
 
+本版本基于 [第 8 组原项目](https://github.com/Bekzat070101/civil-service-search-group8) 开发，新增多轮 AI 助手、会话历史、联合检索与独立招录公告页。首页问答需要自行配置 DeepSeek 密钥，详见文末。仓库仅附示例数据，不含本地账号、密钥或聊天记录。
+
 ## 在 Windows 上打开网站
 
 1. **装好软件。** 安装 [Python 3.13](https://www.python.org/downloads/windows/)（保留 Python Launcher）和 [MySQL Installer 8.0](https://dev.mysql.com/downloads/installer/)。在 MySQL 安装器里选 **Custom**，勾选 **MySQL Server 8.0** 和 **MySQL Workbench 8.0**。已安装可跳过。
-2. **下载源码。** 在 [GitHub 项目首页](https://github.com/Bekzat070101/civil-service-search-group8) 点绿色 **Code → Download ZIP**。右键压缩包选「全部解压」，打开解压后能看到 `README.md` 的文件夹。
+2. **下载源码。** 在 [GitHub 项目首页](https://github.com/renqian-dev/civil-service-search-group8) 点绿色 **Code → Download ZIP**。右键压缩包选「全部解压」，打开解压后能看到 `README.md` 的文件夹。
 3. **双击 `启动测试.cmd`。** 首次运行需联网安装依赖，脚本会自动建库、导入数据并打开 [公考查](http://127.0.0.1:8058/)。使用时保留黑色窗口，结束后回到窗口按回车。下次直接双击即可。
 
 **试一次查岗**　关键词填 `200110011001`，专业填「法律」，学历选「本科」，点「查找职位」应为 0 条。只把学历改成「硕士」再查，应出现 1 条。
@@ -21,7 +23,7 @@
 | Hostname / Port | `127.0.0.1` / **`43337`** |
 | Username / Password | `root` / 留空 |
 
-点 **Test Connection → OK**，双击新连接。在左侧 **Schemas** 展开 **公务员报考_第8组_开发 → Tables**，可以看到 **14 张表**。右键「职位」选 **Select Rows** 查看数据。没看到库时，先刷新 Schemas，再确认端口是 `43337`。
+点 **Test Connection → OK**，双击新连接。在左侧 **Schemas** 展开 **公务员报考_第8组_开发 → Tables**，可以看到 **18 张表**。右键「职位」选 **Select Rows** 查看数据。没看到库时，先刷新 Schemas，再确认端口是 `43337`。
 
 > 空密码仅用于本机独立测试库。不要修改原来 3306 实例的密码，也不要把测试库开放到公网。
 
@@ -49,7 +51,7 @@ flowchart TB
 
 ### MySQL 怎样判断一个职位是否匹配
 
-[业务表](database/schema.sql)和[登录表](database/auth.sql)共 14 张。职位由项目名称、主招录机关地区、主招录机关名称和职位代码共同标识。一个职位可以有多组资格，每组再用条件序号区分。专业目录用学历层次和专业代码共同标识，避免把本科和研究生目录中相同的代码混为一谈。
+[业务表](database/schema.sql)和[登录表](database/auth.sql)共 18 张。职位由项目名称、主招录机关地区、主招录机关名称和职位代码共同标识。一个职位可以有多组资格，每组再用条件序号区分。专业目录用学历层次和专业代码共同标识，避免把本科和研究生目录中相同的代码混为一谈。
 
 ```mermaid
 flowchart LR
@@ -96,3 +98,17 @@ flowchart TB
 ## 开发与验证
 
 在已安装依赖的环境中运行 `python -B -m pytest -q -p no:cacheprovider`。完整检索环境可分别运行 `python -m retrieval.evaluate` 和 `python -m backend.evaluate_policy` 检查前五条结果的命中情况及问答证据。模型、索引更新和容器配置见[运行指南](docs/运行指南.md)。
+
+### 首页 AI 助手的联合检索
+
+本地服务从环境变量 `DEEPSEEK_API_KEY` 或 `data/runtime/deepseek.key` 读取密钥。不要把密钥提交到仓库。浏览器向 `POST /api/chat/stream` 发送问题和最近四轮上下文，服务以 NDJSON 返回进度、回答、职位链接和引用。
+
+| 输入框选项 | web_search | 行为 |
+| --- | --- | --- |
+| 智能检索 | null 或省略 | 按问题选择职位库、公文库和网页，公文依据不足时尝试联网 |
+| 联网核实 | true | 请求联网核实公开问题，同时保留相关本地查询 |
+| 仅查本地 | false | 禁用网页检索，仍使用云端模型理解问题和生成回答 |
+
+FastAPI 使用 DeepSeek 工具调用规划任务，最多四组本地查询和一次原生联网请求。公文优先混合检索，向量服务不可用时回退到关键词。网页引用取自模型服务返回的链接。单路超时或失败时展示可用结果和限制。历史会话最多保存每轮 12 条引用。
+
+可用“2027 京考本科可报的岗位有多少？报名时间是什么时候？请联网核实官网。”验证三路查询，再切换到仅查本地并追问“只看海淀区的岗位呢？”。地区按工作地点筛选，机关名不代表工作地点。避免在问题中输入证件号码等敏感信息。
